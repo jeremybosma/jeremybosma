@@ -128,6 +128,7 @@ export const AGENCY_APPS: ProjectApp[] = [
     name: "outfits.bio",
     description: "Share your outfits, discover clothing, get AI styling advice, and shop the looks you love",
     image: "/projects/outfitsbio.svg",
+    backgroundColor: "#E75900",
     link: "/site/outfitsbio",
     previews: previews("outfitsbio"),
   },
