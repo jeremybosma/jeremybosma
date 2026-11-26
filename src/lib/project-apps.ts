@@ -119,6 +119,7 @@ export const AGENCY_APPS: ProjectApp[] = [
     name: "Yieldbuddy",
     description: "A desktop workspace for portfolio planning, investment research, and Treasury ladders",
     image: "/projects/yieldbuddy-mark.svg",
+    backgroundColor: "#3ee08f",
     link: "/site/yieldbuddy",
     previews: previews("yieldbuddy"),
   },
