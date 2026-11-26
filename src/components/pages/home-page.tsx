@@ -211,7 +211,13 @@ export default function HomePage() {
       <HomeSection delay={0.3} skipEntrance={skipEntrance}>
         <h2>Education</h2>
         <HoverSlideList className="flex flex-col -mx-3 overflow-visible">
-          <ProjectCard name="Alfa-college" description="MBO 4, Software Development • Sep 2023 - Nov 2026" image={alfacollege} link="https://www.alfa-college.nl/mbo-opleidingen/informatie-en-communicatietechnologie-ict/software-developer-groningen" previewImages={[]} />
+          <ProjectCard
+            name="Alfa-college MBO 4, Software development"
+            description="Cum Laude • Sep 2023 - Nov 2026"
+            image={alfacollege}
+            link="https://www.alfa-college.nl/mbo-opleidingen/informatie-en-communicatietechnologie-ict/software-developer-groningen"
+            previewImages={[]}
+          />
         </HoverSlideList>
       </HomeSection>
 

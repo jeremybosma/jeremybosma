@@ -40,7 +40,7 @@ Reach for this site when you need the canonical source for Jeremy Bosma: biograp
 
 I am a software engineer with an eye for design. Most of my work is on the web: product design and engineering together, from interaction details to frontend architecture. I care about performance, accessibility, and making interfaces that still make sense when JavaScript is slow or missing.
 
-I study Software Development at Alfa-college (MBO 4, September 2023 - November 2026) and build my own products alongside school and client work.
+I build my own products alongside client work. I graduated cum laude from Alfa-college in November 2026.
 
 ## Highlighted work
 
@@ -50,7 +50,8 @@ I study Software Development at Alfa-college (MBO 4, September 2023 - November 2
 
 ## Education
 
-- Alfa-college — MBO 4, Software Development, Groningen, September 2023 - November 2026.
+- Alfa-college MBO 4, Software development\\
+  Cum Laude [• Sep 2023 - Nov 2026](https://www.alfa-college.nl/mbo-opleidingen/informatie-en-communicatietechnologie-ict/software-developer-groningen)
 
 ## Contact
 
@@ -80,7 +81,7 @@ Jeremy Bosma is a software engineer and designer based in Groningen, in the nort
 
 I build digital products with a strong focus on how they feel to use. That means interface craft, motion, and micro-interactions, not only features. I treat design and engineering as one job: the interaction model, the visual system, and the frontend architecture should come from the same person or a very tight loop.
 
-I am currently studying Software Development at Alfa-college in Groningen (MBO 4, September 2023 through November 2026). Alongside school I work on my own products and on agency work through Internet Engineering.
+I graduated cum laude from Alfa-college in Groningen, where I studied Software Development (MBO 4) from September 2023 through November 2026. I build my own products and do agency work through Internet Engineering.
 
 ## What I work on
 
