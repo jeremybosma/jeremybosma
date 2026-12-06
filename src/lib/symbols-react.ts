@@ -25,5 +25,6 @@ export { IconArrowUpRight } from "symbols-react/src/icons/IconArrowUpRight.js";
 export { IconBubbleFill } from "symbols-react/src/icons/IconBubbleFill.js";
 export { IconAppleLogo } from "symbols-react/src/icons/IconAppleLogo.js";
 export { IconPlayFill } from "symbols-react/src/icons/IconPlayFill.js";
+export { IconSpeakerSlashFill } from "symbols-react/src/icons/IconSpeakerSlashFill.js";
 export { IconFilmStack } from "symbols-react/src/icons/IconFilmStack.js";
 export { IconYoutubeLogo } from "symbols-react/src/icons/IconYoutubeLogo.js";

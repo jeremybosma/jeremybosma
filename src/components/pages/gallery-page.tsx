@@ -1,6 +1,9 @@
 import React from "react";
-import { createPortal, flushSync } from "react-dom";
+import { flushSync } from "react-dom";
+import * as Lightbox from "@ramka/react/lightbox";
+import { useLightboxContext } from "@ramka/react";
 import type { GalleryHighlight, GalleryMedia } from "@/lib/gallery-highlights";
+import { IconPlayFill, IconSpeakerSlashFill } from "@/lib/symbols-react";
 
 type GalleryImage = GalleryMedia;
 
@@ -58,8 +61,11 @@ const legacyImages: GalleryImage[] = [
 const supportsViewTransition =
     typeof document !== "undefined" && "startViewTransition" in document;
 
-const GALLERY_VT_HTML_CLASS = "gallery-lightbox-vt";
 const GALLERY_EXPAND_VT_HTML_CLASS = "gallery-expand-vt";
+
+/** Instagram highlight videos are 9:16 stories (716–720 × 1274–1280). */
+const STORY_VIDEO_WIDTH = 720;
+const STORY_VIDEO_HEIGHT = 1280;
 
 const PREVIEW_SLOTS = [
     {
@@ -116,15 +122,6 @@ function mediaPosterSrc(img: GalleryImage, fallbackCover?: string): string {
     return fallbackCover ?? img.src;
 }
 
-function highlightCoverForSourceKey(
-    highlights: GalleryHighlight[],
-    sourceKey: string | null
-): string | undefined {
-    if (!sourceKey) return undefined;
-    const [highlightId] = sourceKey.split(":");
-    return highlights.find((h) => h.id === highlightId)?.cover;
-}
-
 function mediaTransitionStyle(
     name: string | undefined
 ): React.CSSProperties | undefined {
@@ -132,54 +129,27 @@ function mediaTransitionStyle(
     return { viewTransitionName: name };
 }
 
-type ViewTransitionResult = {
-    finished: Promise<void>;
-    ready: Promise<void>;
-};
-
-function runGalleryViewTransition(
-    update: () => void,
-    onFinished?: () => void,
-    htmlClass = GALLERY_VT_HTML_CLASS,
-    waitForPaint = false,
-    onReady?: () => void
-) {
+function runExpandViewTransition(update: () => void) {
     if (!supportsViewTransition) {
         update();
-        onReady?.();
-        onFinished?.();
-        return { finished: Promise.resolve(), ready: Promise.resolve() };
+        return;
     }
 
-    const start = (): ViewTransitionResult => {
-        document.documentElement.classList.add(htmlClass);
-        const transition = (
-            document as Document & {
-                startViewTransition: (cb: () => void) => ViewTransitionResult;
-            }
-        ).startViewTransition(update);
-
-        if (onReady) {
-            void transition.ready.then(onReady).catch(() => onReady());
-        }
-
-        void transition.finished.finally(() => {
-            document.documentElement.classList.remove(htmlClass);
-            onFinished?.();
-        });
-
-        return transition;
-    };
-
-    if (waitForPaint) {
-        requestAnimationFrame(() => {
-            requestAnimationFrame(start);
-        });
-        return { finished: Promise.resolve(), ready: Promise.resolve() };
-    }
-
-    return start();
+    const root = document.documentElement;
+    root.classList.add(GALLERY_EXPAND_VT_HTML_CLASS);
+    const transition = document.startViewTransition(() => {
+        flushSync(update);
+    });
+    void transition.finished.finally(() => {
+        root.classList.remove(GALLERY_EXPAND_VT_HTML_CLASS);
+    });
 }
+
+type ViewerItem = {
+    id: string;
+    media: GalleryImage;
+    poster: string;
+};
 
 type GalleryPageProps = {
     highlights?: GalleryHighlight[];
@@ -195,21 +165,9 @@ function PreviewMedia({
     className?: string;
     fallbackCover?: string;
 }) {
-    if (isVideoMedia(img)) {
-        return (
-            <img
-                src={mediaPosterSrc(img, fallbackCover)}
-                alt=""
-                className={`pointer-events-none h-full w-full object-cover ${className}`}
-                loading="lazy"
-                aria-hidden
-            />
-        );
-    }
-
     return (
         <img
-            src={img.src}
+            src={mediaPosterSrc(img, fallbackCover)}
             alt=""
             className={`pointer-events-none h-full w-full object-cover ${className}`}
             loading="lazy"
@@ -218,196 +176,40 @@ function PreviewMedia({
     );
 }
 
-/** Muted autoplay in the grid; sound is only in the lightbox. */
-function StoryVideo({
-    src,
-    className = "",
-    paused = false,
-}: {
-    src: string;
-    className?: string;
-    paused?: boolean;
-}) {
-    const ref = React.useRef<HTMLVideoElement>(null);
-
-    React.useEffect(() => {
-        const el = ref.current;
-        if (!el) return;
-
-        if (paused) {
-            el.pause();
-            el.muted = true;
-            return;
-        }
-
-        const observer = new IntersectionObserver(
-            ([entry]) => {
-                if (entry.isIntersecting) {
-                    el.muted = true;
-                    void el.play().catch(() => {});
-                } else {
-                    el.pause();
-                }
-            },
-            { threshold: 0.45 }
-        );
-
-        observer.observe(el);
-        return () => observer.disconnect();
-    }, [paused]);
-
-    return (
-        <video
-            ref={ref}
-            src={src}
-            className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${className}`}
-            playsInline
-            loop
-            muted
-            preload="metadata"
-            tabIndex={-1}
-            aria-hidden
-        />
-    );
-}
-
-function LightboxVideo({ src, canPlay }: { src: string; canPlay: boolean }) {
-    const ref = React.useRef<HTMLVideoElement>(null);
-
-    React.useEffect(() => {
-        const el = ref.current;
-        if (!el) return;
-
-        if (!canPlay) {
-            el.pause();
-            el.muted = true;
-            return;
-        }
-
-        el.muted = false;
-        void el.play().catch(() => {
-            el.muted = true;
-            void el.play().catch(() => {});
-        });
-    }, [src, canPlay]);
-
-    React.useEffect(() => {
-        return () => {
-            ref.current?.pause();
-        };
-    }, []);
-
-    return (
-        <video
-            ref={ref}
-            src={src}
-            className={`max-h-[85dvh] w-auto max-w-[90vw] object-contain transition-opacity duration-200 ${
-                canPlay ? "opacity-100" : "opacity-0"
-            }`}
-            playsInline
-            loop
-            muted
-        />
-    );
-}
-
-function VtPoster({
-    src,
-    alt,
-    transitionStyle,
-    className = "",
-    contain = false,
-}: {
-    src: string;
-    alt: string;
-    transitionStyle?: React.CSSProperties;
-    className?: string;
-    contain?: boolean;
-}) {
-    return (
-        <img
-            src={src}
-            alt={alt}
-            className={
-                contain
-                    ? `max-h-[85dvh] w-auto max-w-[90vw] object-contain ${className}`
-                    : `h-full w-full object-cover ${className}`
-            }
-            style={transitionStyle}
-            draggable={false}
-        />
-    );
-}
-
 function MediaCell({
-    img,
-    highlightId,
-    index,
-    lightboxOpen,
-    lightboxSourceKey,
-    vtFromIndex,
-    globalIndex,
-    onOpenMedia,
-    morphTransition = false,
-    fallbackCover,
+    item,
+    expandTransitionName,
     className = "",
 }: {
-    img: GalleryImage;
-    highlightId: string;
-    index: number;
-    lightboxOpen: boolean;
-    lightboxSourceKey: string | null;
-    vtFromIndex: number | null;
-    globalIndex: number;
-    onOpenMedia: (img: GalleryImage, index: number, cellKey: string) => void;
-    morphTransition?: boolean;
-    fallbackCover?: string;
+    item: ViewerItem;
+    expandTransitionName?: string;
     className?: string;
 }) {
-    const cellKey = `${highlightId}:${index}`;
-    const isVideo = isVideoMedia(img);
-    const isLightboxSource = lightboxOpen && lightboxSourceKey === cellKey;
-
-    // Source tile must lose gallery-photo before the lightbox gets it. Duplicate
-    // names abort the open morph (close still works). See WICG/view-transitions.
-    const lightboxVtName = isLightboxSource
-        ? "none"
-        : vtFromIndex === globalIndex
-          ? "gallery-photo"
-          : undefined;
-
-    const lightboxVtStyle = mediaTransitionStyle(lightboxVtName);
-    const posterSrc = isVideo ? mediaPosterSrc(img, fallbackCover) : img.src;
+    const isVideo = isVideoMedia(item.media);
 
     return (
-        <button
-            type="button"
-            onClick={(e) => {
-                e.stopPropagation();
-                onOpenMedia(img, globalIndex, cellKey);
-            }}
+        <Lightbox.Trigger
+            itemId={item.id}
+            crossfade={isVideo ? "close" : undefined}
             className="block w-full cursor-zoom-in text-left"
-            aria-label={`View ${img.alt} fullscreen`}
+            aria-label={`View ${item.media.alt} fullscreen`}
+            style={mediaTransitionStyle(expandTransitionName)}
         >
-            <div
-                className={`relative w-full aspect-[9/16] overflow-hidden rounded-md bg-secondary/60 ${className}`}
-                style={
-                    morphTransition && !lightboxOpen
-                        ? mediaTransitionStyle(mediaVtName(highlightId, index))
-                        : undefined
-                }
-            >
-                <VtPoster
-                    src={posterSrc}
-                    alt={img.alt}
-                    transitionStyle={lightboxVtStyle}
-                    className={isVideo ? "relative z-[1]" : undefined}
-                />
-                {isVideo ? (
-                    <StoryVideo src={img.src} paused={lightboxOpen} />
-                ) : null}
-            </div>
-        </button>
+            {({ imageRef, morphRef }) => (
+                <div
+                    ref={morphRef}
+                    className={`relative w-full aspect-[9/16] overflow-hidden rounded-md bg-secondary/60 ${className}`}
+                >
+                    <img
+                        ref={imageRef}
+                        src={item.poster}
+                        alt={item.media.alt}
+                        className="h-full w-full object-cover"
+                        draggable={false}
+                    />
+                </div>
+            )}
+        </Lightbox.Trigger>
     );
 }
 
@@ -415,13 +217,11 @@ function CollapsedHighlightCard({
     highlight,
     isActive,
     previewIndices,
-    lightboxOpen,
     onToggle,
 }: {
     highlight: GalleryHighlight;
     isActive: boolean;
     previewIndices: number[];
-    lightboxOpen: boolean;
     onToggle: () => void;
 }) {
     const showPreviews = !isActive;
@@ -445,13 +245,9 @@ function CollapsedHighlightCard({
                               <div
                                   key={img.src}
                                   className={`absolute w-[38%] aspect-[9/16] overflow-hidden rounded-lg bg-secondary/60 shadow-md transition-transform duration-300 ease-out ${slot.position}`}
-                                  style={
-                                      lightboxOpen
-                                          ? undefined
-                                          : mediaTransitionStyle(
-                                                mediaVtName(highlight.id, imageIndex)
-                                            )
-                                  }
+                                  style={mediaTransitionStyle(
+                                      mediaVtName(highlight.id, imageIndex)
+                                  )}
                               >
                                   <PreviewMedia img={img} fallbackCover={highlight.cover} />
                               </div>
@@ -460,13 +256,9 @@ function CollapsedHighlightCard({
                     : null}
                 <div
                     className="absolute left-1/2 top-1/2 z-10 size-[88px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border-2 border-background bg-secondary shadow-lg ring-1 ring-border/40 transition-transform duration-300 group-hover/preview:scale-[1.03]"
-                    style={
-                        lightboxOpen
-                            ? undefined
-                            : mediaTransitionStyle(
-                                  `gallery-cover-${highlight.id.replace(/[^a-zA-Z0-9-]/g, "") || "hl"}`
-                              )
-                    }
+                    style={mediaTransitionStyle(
+                        `gallery-cover-${highlight.id.replace(/[^a-zA-Z0-9-]/g, "") || "hl"}`
+                    )}
                 >
                     <img
                         src={highlight.cover}
@@ -486,47 +278,32 @@ function CollapsedHighlightCard({
 
 function ExpandedHighlightGrid({
     highlight,
+    items,
     previewIndices,
-    globalOffset,
-    lightboxOpen,
-    lightboxSourceKey,
-    vtFromIndex,
-    onOpenMedia,
 }: {
     highlight: GalleryHighlight;
+    items: ViewerItem[];
     previewIndices: number[];
-    globalOffset: number;
-    lightboxOpen: boolean;
-    lightboxSourceKey: string | null;
-    vtFromIndex: number | null;
-    onOpenMedia: (img: GalleryImage, index: number, cellKey: string) => void;
 }) {
     const previewSet = new Set(previewIndices);
 
     return (
         <div className={`grid ${GRID_COLS} gap-2 sm:gap-3`}>
-            {highlight.images.map((img, index) => {
-                const globalIndex = globalOffset + index;
+            {items.map((item, index) => {
                 const isPreview = previewSet.has(index);
                 return (
                     <div
-                        key={`${highlight.id}-${img.src}`}
+                        key={item.id}
                         className={isPreview ? "contents" : "opacity-0 animate-[gallery-fade-in_0.45s_ease-out_forwards]"}
                         style={
                             isPreview ? undefined : { animationDelay: `${Math.min(index, 12) * 25}ms` }
                         }
                     >
                         <MediaCell
-                            img={img}
-                            highlightId={highlight.id}
-                            index={index}
-                            lightboxOpen={lightboxOpen}
-                            lightboxSourceKey={lightboxSourceKey}
-                            vtFromIndex={vtFromIndex}
-                            globalIndex={globalIndex}
-                            onOpenMedia={onOpenMedia}
-                            morphTransition={isPreview}
-                            fallbackCover={highlight.cover}
+                            item={item}
+                            expandTransitionName={
+                                isPreview ? mediaVtName(highlight.id, index) : undefined
+                            }
                         />
                     </div>
                 );
@@ -535,45 +312,242 @@ function ExpandedHighlightGrid({
     );
 }
 
-function GalleryThumb({
-    img,
-    globalIndex,
-    lightboxOpen,
-    lightboxSourceKey,
-    vtFromIndex,
-    onOpen,
+function pauseVideosIn(scope: ParentNode) {
+    for (const video of scope.querySelectorAll("video")) {
+        video.pause();
+        video.muted = true;
+    }
+}
+
+function isNotAllowed(error: unknown): boolean {
+    return error instanceof DOMException && error.name === "NotAllowedError";
+}
+
+/**
+ * Plays only while its slide is active and the open motion has settled, so
+ * sound never starts ahead of the visible viewer. Falls back to muted
+ * playback (then to a play button) when the browser blocks autoplay.
+ */
+function ViewerVideo({
+    item,
+    active,
+    playbackReady,
+    sound,
+    onSoundBlocked,
+    onSoundEnabled,
 }: {
-    img: GalleryImage;
-    globalIndex: number;
-    lightboxOpen: boolean;
-    lightboxSourceKey: string | null;
-    vtFromIndex: number | null;
-    onOpen: (img: GalleryImage, index: number, cellKey: string) => void;
+    item: ViewerItem;
+    active: boolean;
+    playbackReady: boolean;
+    sound: boolean;
+    onSoundBlocked: () => void;
+    onSoundEnabled: () => void;
 }) {
+    const { open, dialogElementRef } = useLightboxContext();
+    const ref = React.useRef<HTMLVideoElement>(null);
+    const [pulling, setPulling] = React.useState(false);
+    const [playBlocked, setPlayBlocked] = React.useState(false);
+    const shouldPlay = open && playbackReady && active && !pulling;
+
+    React.useEffect(() => {
+        const content = dialogElementRef.current;
+        if (!content) return;
+        const sync = () =>
+            setPulling(
+                content.hasAttribute("data-pulling") ||
+                    content.hasAttribute("data-pull-dismissing")
+            );
+        const observer = new MutationObserver(sync);
+        observer.observe(content, {
+            attributes: true,
+            attributeFilter: ["data-pulling", "data-pull-dismissing"],
+        });
+        return () => observer.disconnect();
+    }, [dialogElementRef]);
+
+    React.useEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+
+        if (!shouldPlay) {
+            el.pause();
+            return;
+        }
+
+        let cancelled = false;
+        el.muted = !sound;
+        el.play().then(
+            () => {
+                if (!cancelled) setPlayBlocked(false);
+            },
+            (error: unknown) => {
+                if (cancelled || !isNotAllowed(error)) return;
+                if (!el.muted) {
+                    onSoundBlocked();
+                    return;
+                }
+                setPlayBlocked(true);
+            }
+        );
+
+        return () => {
+            cancelled = true;
+        };
+    }, [shouldPlay, sound, onSoundBlocked]);
+
+    React.useEffect(() => {
+        if (active) return;
+        const el = ref.current;
+        if (el && el.currentTime > 0) el.currentTime = 0;
+    }, [active]);
+
+    const playFromGesture = (withSound: boolean) => {
+        const el = ref.current;
+        if (!el) return;
+        el.muted = !withSound;
+        void el.play().then(() => setPlayBlocked(false), () => {});
+        if (withSound) onSoundEnabled();
+    };
+
+    const showSoundButton = shouldPlay && !sound && !playBlocked;
+
     return (
-        <MediaCell
-            img={img}
-            highlightId="legacy"
-            index={globalIndex}
-            lightboxOpen={lightboxOpen}
-            lightboxSourceKey={lightboxSourceKey}
-            vtFromIndex={vtFromIndex}
-            globalIndex={globalIndex}
-            onOpenMedia={onOpen}
-        />
+        <div className="relative h-full w-full [container-type:size]">
+            <Lightbox.Media
+                width={STORY_VIDEO_WIDTH}
+                height={STORY_VIDEO_HEIGHT}
+                className="relative m-auto bg-black bg-cover bg-center"
+                style={{ backgroundImage: `url("${item.poster}")` }}
+            >
+                <video
+                    ref={ref}
+                    src={item.media.src}
+                    poster={item.poster}
+                    aria-label={item.media.alt}
+                    className="object-cover"
+                    playsInline
+                    loop
+                    muted
+                    preload={active ? "auto" : "none"}
+                    onClick={(e) => {
+                        const el = e.currentTarget;
+                        if (el.paused) playFromGesture(sound);
+                        else el.pause();
+                    }}
+                />
+                {playBlocked && active ? (
+                    <button
+                        type="button"
+                        onClick={() => playFromGesture(true)}
+                        className="absolute left-1/2 top-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm outline-none focus-visible:ring-2 focus-visible:ring-white"
+                        aria-label="Play video"
+                    >
+                        <IconPlayFill className="size-5" fill="currentColor" aria-hidden />
+                    </button>
+                ) : null}
+                {showSoundButton ? (
+                    <button
+                        type="button"
+                        onClick={() => playFromGesture(true)}
+                        className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-[13px] text-white backdrop-blur-sm outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    >
+                        <IconSpeakerSlashFill className="size-3.5" fill="currentColor" aria-hidden />
+                        Tap for sound
+                    </button>
+                ) : null}
+            </Lightbox.Media>
+        </div>
     );
+}
+
+function ViewerSlides({
+    items,
+    label,
+    playbackReady,
+    sound,
+    onSoundBlocked,
+    onSoundEnabled,
+}: {
+    items: ViewerItem[];
+    label: string;
+    playbackReady: boolean;
+    sound: boolean;
+    onSoundBlocked: () => void;
+    onSoundEnabled: () => void;
+}) {
+    const { setOpen } = useLightboxContext();
+
+    return (
+        <Lightbox.Slides
+            aria-label={label}
+            aria-roledescription="carousel"
+            className="gallery-viewer-slides h-full w-full"
+            onClick={(e) => {
+                const target = e.target as Element;
+                if (!target.closest("[data-ramka-media], button")) {
+                    setOpen(false);
+                }
+            }}
+        >
+            {items.map((item, index) => (
+                <Lightbox.Slide
+                    key={item.id}
+                    className="h-full min-w-full flex-[0_0_100%] px-[5vw] py-[7.5dvh]"
+                >
+                    <Lightbox.Item
+                        index={index}
+                        itemId={item.id}
+                        aria-roledescription="slide"
+                        aria-label={`${index + 1} of ${items.length}`}
+                        className="h-full w-full"
+                    >
+                        {({ active }) =>
+                            isVideoMedia(item.media) ? (
+                                <ViewerVideo
+                                    item={item}
+                                    active={active}
+                                    playbackReady={playbackReady}
+                                    sound={sound}
+                                    onSoundBlocked={onSoundBlocked}
+                                    onSoundEnabled={onSoundEnabled}
+                                />
+                            ) : (
+                                <Lightbox.Zoom>
+                                    <Lightbox.Media className="m-auto">
+                                        <img
+                                            src={item.media.src}
+                                            alt={item.media.alt}
+                                            className="object-contain"
+                                            draggable={false}
+                                        />
+                                    </Lightbox.Media>
+                                </Lightbox.Zoom>
+                            )
+                        }
+                    </Lightbox.Item>
+                </Lightbox.Slide>
+            ))}
+        </Lightbox.Slides>
+    );
+}
+
+function toggleActiveVideo(content: HTMLElement) {
+    const video = content.querySelector<HTMLVideoElement>(
+        "[data-ramka-item][data-active] video"
+    );
+    if (!video) return;
+    if (video.paused) void video.play().catch(() => {});
+    else video.pause();
 }
 
 export default function GalleryPage({ highlights = [] }: GalleryPageProps) {
     const useHighlights = highlights.length > 0;
 
-    const [selectedMedia, setSelectedMedia] = React.useState<GalleryImage | null>(null);
-    const [lightboxSourceKey, setLightboxSourceKey] = React.useState<string | null>(null);
-    const [lightboxFromIndex, setLightboxFromIndex] = React.useState<number | null>(null);
-    const [vtFromIndex, setVtFromIndex] = React.useState<number | null>(null);
-    const [portalReady, setPortalReady] = React.useState(false);
     const [expandedHighlightId, setExpandedHighlightId] = React.useState<string | null>(null);
-    const [lightboxCanPlay, setLightboxCanPlay] = React.useState(false);
+    const [playbackReady, setPlaybackReady] = React.useState(false);
+    const [sound, setSound] = React.useState(true);
+    const [viewer] = React.useState(() => Lightbox.createHandle());
+    const viewerEngagedRef = React.useRef(false);
 
     const previewIndicesByHighlight = React.useMemo(() => {
         const map = new Map<string, number[]>();
@@ -587,176 +561,70 @@ export default function GalleryPage({ highlights = [] }: GalleryPageProps) {
     }, [highlights]);
 
     const expandedHighlight = highlights.find((h) => h.id === expandedHighlightId) ?? null;
-    const expandedGlobalOffset = React.useMemo(() => {
-        if (!expandedHighlight) return 0;
-        let offset = 0;
-        for (const h of highlights) {
-            if (h.id === expandedHighlight.id) return offset;
-            offset += h.images.length;
-        }
-        return 0;
-    }, [expandedHighlight, highlights]);
 
-    React.useEffect(() => {
-        setPortalReady(true);
-    }, []);
+    const viewerItems = React.useMemo<ViewerItem[]>(() => {
+        if (!useHighlights) {
+            return legacyImages.map((media, index) => ({
+                id: `legacy:${index}`,
+                media,
+                poster: media.src,
+            }));
+        }
+        if (!expandedHighlight) return [];
+        return expandedHighlight.images.map((media, index) => ({
+            id: `${expandedHighlight.id}:${index}`,
+            media,
+            poster: mediaPosterSrc(media, expandedHighlight.cover),
+        }));
+    }, [useHighlights, expandedHighlight]);
+
+    const viewerLabel = expandedHighlight?.title ?? "Gallery";
 
     const toggleHighlight = React.useCallback((highlightId: string) => {
         const next = expandedHighlightId === highlightId ? null : highlightId;
-        runGalleryViewTransition(
-            () => {
-                flushSync(() => {
-                    setExpandedHighlightId(next);
-                });
-            },
-            undefined,
-            GALLERY_EXPAND_VT_HTML_CLASS
-        );
+        runExpandViewTransition(() => setExpandedHighlightId(next));
     }, [expandedHighlightId]);
 
-    const openLightbox = React.useCallback((img: GalleryImage, index: number, cellKey: string) => {
-        const enablePlayback = () => {
-            if (isVideoMedia(img)) {
-                setLightboxCanPlay(true);
-            }
-        };
-
-        if (supportsViewTransition) {
-            flushSync(() => {
-                setLightboxCanPlay(false);
-                setVtFromIndex(index);
-                setLightboxFromIndex(index);
-            });
-            runGalleryViewTransition(
-                () => {
-                    flushSync(() => {
-                        setSelectedMedia(img);
-                        setLightboxSourceKey(cellKey);
-                        setVtFromIndex(null);
-                    });
-                },
-                undefined,
-                GALLERY_VT_HTML_CLASS,
-                true,
-                enablePlayback
-            );
-        } else {
-            setLightboxSourceKey(cellKey);
-            setLightboxFromIndex(index);
-            setSelectedMedia(img);
-            enablePlayback();
-        }
-    }, []);
-
-    const closeLightbox = React.useCallback(() => {
-        if (!selectedMedia || lightboxFromIndex === null) return;
-
-        const returnIndex = lightboxFromIndex;
-
-        if (supportsViewTransition) {
-            flushSync(() => setLightboxCanPlay(false));
-            runGalleryViewTransition(() => {
-                flushSync(() => {
-                    setSelectedMedia(null);
-                    setLightboxSourceKey(null);
-                    setVtFromIndex(returnIndex);
-                });
-            }, () => {
-                setVtFromIndex(null);
-                setLightboxFromIndex(null);
-                setLightboxCanPlay(false);
-            });
-        } else {
-            setLightboxCanPlay(false);
-            setSelectedMedia(null);
-            setLightboxSourceKey(null);
-            setLightboxFromIndex(null);
-        }
-    }, [selectedMedia, lightboxFromIndex]);
+    const handleSoundBlocked = React.useCallback(() => setSound(false), []);
+    const handleSoundEnabled = React.useCallback(() => setSound(true), []);
 
     React.useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "Escape") {
-                if (selectedMedia) {
-                    closeLightbox();
-                    return;
-                }
-                if (expandedHighlightId) {
-                    runGalleryViewTransition(
-                        () => {
-                            flushSync(() => {
-                                setExpandedHighlightId(null);
-                            });
-                        },
-                        undefined,
-                        GALLERY_EXPAND_VT_HTML_CLASS
-                    );
-                }
+            if (e.key !== "Escape" || e.defaultPrevented) return;
+            if (viewerEngagedRef.current) {
+                const target = e.target as Element | null;
+                if (!target?.closest?.("[data-ramka-content]")) viewer.close();
+                return;
+            }
+            if (expandedHighlightId) {
+                runExpandViewTransition(() => setExpandedHighlightId(null));
             }
         };
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [closeLightbox, selectedMedia, expandedHighlightId]);
-
-    const lightboxOpen = selectedMedia !== null;
-
-    const lightbox =
-        selectedMedia && portalReady ? (
-            <div
-                className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center"
-                onClick={closeLightbox}
-                role="dialog"
-                aria-modal="true"
-                aria-label={selectedMedia.alt}
-            >
-                <div
-                    className="absolute inset-0 bg-black/75"
-                    style={{ viewTransitionName: "gallery-scrim" }}
-                    aria-hidden
-                />
-                <div
-                    className="relative z-10 p-4"
-                    onClick={(e) => e.stopPropagation()}
-                    onKeyDown={(e) => e.stopPropagation()}
-                    role="presentation"
-                >
-                    <div className="relative max-h-[85dvh] max-w-[90vw] cursor-zoom-out">
-                        {isVideoMedia(selectedMedia) ? (
-                            <>
-                                <VtPoster
-                                    src={mediaPosterSrc(
-                                        selectedMedia,
-                                        highlightCoverForSourceKey(highlights, lightboxSourceKey)
-                                    )}
-                                    alt={selectedMedia.alt}
-                                    contain
-                                    transitionStyle={mediaTransitionStyle("gallery-photo")}
-                                    className={
-                                        lightboxCanPlay
-                                            ? "pointer-events-none absolute inset-0 m-auto opacity-0 transition-opacity duration-200"
-                                            : undefined
-                                    }
-                                />
-                                <LightboxVideo
-                                    src={selectedMedia.src}
-                                    canPlay={lightboxCanPlay}
-                                />
-                            </>
-                        ) : (
-                            <VtPoster
-                                src={selectedMedia.src}
-                                alt={selectedMedia.alt}
-                                contain
-                                transitionStyle={mediaTransitionStyle("gallery-photo")}
-                            />
-                        )}
-                    </div>
-                </div>
-            </div>
-        ) : null;
+    }, [expandedHighlightId, viewer]);
 
     return (
-        <>
+        <Lightbox.Root
+            handle={viewer}
+            scrollTriggerIntoView={[
+                { type: "onChange", behavior: "instant" },
+                { type: "onOpenComplete", behavior: "instant" },
+            ]}
+            onOpenChange={(open) => {
+                if (open) viewerEngagedRef.current = true;
+                setPlaybackReady(false);
+            }}
+            onOpenChangeComplete={(open) => {
+                viewerEngagedRef.current = open;
+                setPlaybackReady(open);
+            }}
+            onBeforeClose={({ destination }) => {
+                pauseVideosIn(
+                    destination?.closest("[data-ramka-content]") ?? document
+                );
+            }}
+        >
             <section className="page-panel-vt text-[17px] flex flex-col gap-8">
                 {useHighlights ? (
                     <>
@@ -769,7 +637,6 @@ export default function GalleryPage({ highlights = [] }: GalleryPageProps) {
                                     previewIndices={
                                         previewIndicesByHighlight.get(highlight.id) ?? []
                                     }
-                                    lightboxOpen={lightboxOpen}
                                     onToggle={() => toggleHighlight(highlight.id)}
                                 />
                             ))}
@@ -779,36 +646,45 @@ export default function GalleryPage({ highlights = [] }: GalleryPageProps) {
                             <div className="w-full">
                                 <ExpandedHighlightGrid
                                     highlight={expandedHighlight}
+                                    items={viewerItems}
                                     previewIndices={
                                         previewIndicesByHighlight.get(expandedHighlight.id) ?? []
                                     }
-                                    globalOffset={expandedGlobalOffset}
-                                    lightboxOpen={lightboxOpen}
-                                    lightboxSourceKey={lightboxSourceKey}
-                                    vtFromIndex={vtFromIndex}
-                                    onOpenMedia={openLightbox}
                                 />
                             </div>
                         ) : null}
                     </>
                 ) : (
                     <div className={`grid ${GRID_COLS} gap-2 sm:gap-3`}>
-                        {legacyImages.map((img, index) => (
-                            <GalleryThumb
-                                key={img.src}
-                                img={img}
-                                globalIndex={index}
-                                lightboxOpen={lightboxOpen}
-                                lightboxSourceKey={lightboxSourceKey}
-                                vtFromIndex={vtFromIndex}
-                                onOpen={openLightbox}
-                            />
+                        {viewerItems.map((item) => (
+                            <MediaCell key={item.id} item={item} />
                         ))}
                     </div>
                 )}
             </section>
 
-            {portalReady ? createPortal(lightbox, document.body) : null}
-        </>
+            <Lightbox.Portal>
+                <Lightbox.Backdrop className="gallery-viewer-backdrop" />
+                <Lightbox.Content
+                    aria-label={viewerLabel}
+                    className="gallery-viewer-content"
+                    onKeyDown={(e) => {
+                        if (e.key !== " " && e.key !== "k") return;
+                        if ((e.target as Element).closest("button")) return;
+                        e.preventDefault();
+                        toggleActiveVideo(e.currentTarget);
+                    }}
+                >
+                    <ViewerSlides
+                        items={viewerItems}
+                        label={viewerLabel}
+                        playbackReady={playbackReady}
+                        sound={sound}
+                        onSoundBlocked={handleSoundBlocked}
+                        onSoundEnabled={handleSoundEnabled}
+                    />
+                </Lightbox.Content>
+            </Lightbox.Portal>
+        </Lightbox.Root>
     );
 }
