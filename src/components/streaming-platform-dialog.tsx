@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { IconAppleLogo, IconPlayFill, IconFilmStack, IconYoutubeLogo } from "@/lib/symbols-react";
 
@@ -30,22 +31,44 @@ export function StreamingPlatformDialog({
     albumArt,
 }: StreamingPlatformDialogProps) {
     const [rememberPreference, setRememberPreference] = useState(false);
+    const overlayRef = useRef<HTMLDivElement>(null);
+    const firstOptionRef = useRef<HTMLButtonElement>(null);
+    const titleId = useId();
 
     useEffect(() => {
+        if (!isOpen) return;
+
         const handleEscape = (e: KeyboardEvent) => {
             if (e.key === "Escape") onClose();
         };
 
-        if (isOpen) {
-            document.addEventListener("keydown", handleEscape);
-            document.body.style.overflow = "hidden";
-        }
+        document.addEventListener("keydown", handleEscape);
+        return () => document.removeEventListener("keydown", handleEscape);
+    }, [isOpen, onClose]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        const returnFocusTo =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        const previousOverflow = document.body.style.overflow;
+        const inertedSiblings = Array.from(document.body.children).filter(
+            (element): element is HTMLElement =>
+                element instanceof HTMLElement &&
+                element !== overlayRef.current &&
+                !element.inert
+        );
+
+        document.body.style.overflow = "hidden";
+        for (const element of inertedSiblings) element.inert = true;
+        firstOptionRef.current?.focus();
 
         return () => {
-            document.removeEventListener("keydown", handleEscape);
-            document.body.style.overflow = "unset";
+            for (const element of inertedSiblings) element.inert = false;
+            document.body.style.overflow = previousOverflow;
+            if (returnFocusTo?.isConnected) returnFocusTo.focus({ preventScroll: true });
         };
-    }, [isOpen, onClose]);
+    }, [isOpen]);
 
     const platforms = [
         {
@@ -65,10 +88,13 @@ export function StreamingPlatformDialog({
         },
     ];
 
-    return (
+    if (typeof document === "undefined") return null;
+
+    return createPortal(
         <AnimatePresence>
             {isOpen && (
                 <motion.div
+                    ref={overlayRef}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
@@ -89,6 +115,9 @@ export function StreamingPlatformDialog({
 
                     {/* Dialog */}
                     <motion.div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby={titleId}
                         initial={{ scale: 0.95, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
                         exit={{ scale: 0.95, opacity: 0 }}
@@ -109,7 +138,7 @@ export function StreamingPlatformDialog({
                                 />
                             )}
                             <div className="flex-1 min-w-0">
-                                <h3 className="font-medium truncate">{trackTitle}</h3>
+                                <h3 id={titleId} className="font-medium truncate">{trackTitle}</h3>
                                 <p className="text-sm text-black/60 dark:text-white/60 truncate">
                                     {trackArtist}
                                 </p>
@@ -118,10 +147,11 @@ export function StreamingPlatformDialog({
 
                         {/* Platform Selection */}
                         <div className="space-y-1">
-                            {platforms.map((platform) => (
+                            {platforms.map((platform, index) => (
                                 <button
                                     type="button"
                                     key={platform.id}
+                                    ref={index === 0 ? firstOptionRef : undefined}
                                     onClick={() => onSelect(platform.id, rememberPreference)}
                                     className="w-full flex items-center gap-3 py-2.5 text-base font-medium text-muted-foreground hover:text-black dark:hover:text-white transition-colors"
                                 >
@@ -162,7 +192,8 @@ export function StreamingPlatformDialog({
                     </motion.div>
                 </motion.div>
             )}
-        </AnimatePresence>
+        </AnimatePresence>,
+        document.body
     );
 }
 
