@@ -1,5 +1,13 @@
 import { motion } from "motion/react";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 import { HoverSlideItem, HoverSlideList } from "@/components/hover-slide-list";
 import {
   scheduleHoverSlideLists,
@@ -68,7 +76,7 @@ function TrackCard({
 }: {
   track: FetchedMusicData;
   eager?: boolean;
-  onClick: (track: FetchedMusicData) => void;
+  onClick: (track: FetchedMusicData, trigger: HTMLElement) => void;
   animateIn?: boolean;
   animationDelay?: number;
 }) {
@@ -85,7 +93,7 @@ function TrackCard({
         as="button"
         type="button"
         className="flex gap-4 items-center p-4 group cursor-pointer rounded-lg text-left w-full touch-manipulation"
-        onClick={() => onClick(track)}
+        onClick={(event: ReactMouseEvent<HTMLButtonElement>) => onClick(track, event.currentTarget)}
         aria-label={`Play ${track.title} by ${track.author}`}
       >
         <AlbumArt
@@ -165,7 +173,7 @@ function MusicGridItem({
   index: number;
   skipEntrance: boolean;
   expandedGroupKeys: ReadonlySet<string>;
-  onTrackClick: (track: FetchedMusicData) => void;
+  onTrackClick: (track: FetchedMusicData, trigger: HTMLElement) => void;
   onToggleGroup: (key: string) => void;
 }) {
   const itemElement = useRef<HTMLDivElement>(null);
@@ -204,6 +212,7 @@ export function MusicList({ music: initialMusic }: MusicListProps) {
   const [music, setMusic] = useState(initialMusic);
   const [selectedTrack, setSelectedTrack] = useState<FetchedMusicData | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const dialogTriggerRef = useRef<HTMLElement | null>(null);
   const [expandedGroupKeys, setExpandedGroupKeys] = useState<ReadonlySet<string>>(
     () => new Set()
   );
@@ -275,7 +284,7 @@ export function MusicList({ music: initialMusic }: MusicListProps) {
   }, []);
 
   const handleTrackClick = useCallback(
-    (track: FetchedMusicData) => {
+    (track: FetchedMusicData, trigger: HTMLElement) => {
       if (track.unreleased) {
         openInPlatform(track, "youtube");
         return;
@@ -286,6 +295,7 @@ export function MusicList({ music: initialMusic }: MusicListProps) {
       if (savedPlatform) {
         openInPlatform(track, savedPlatform);
       } else {
+        dialogTriggerRef.current = trigger;
         setSelectedTrack(track);
         setDialogOpen(true);
       }
@@ -365,6 +375,7 @@ export function MusicList({ music: initialMusic }: MusicListProps) {
             setSelectedTrack(null);
           }}
           onSelect={handlePlatformSelect}
+          returnFocusRef={dialogTriggerRef}
           trackTitle={selectedTrack.title}
           trackArtist={selectedTrack.author}
           albumArt={selectedTrack.image}
