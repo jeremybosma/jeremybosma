@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 const IDLE_PRELOAD_DELAY_MS = 1200;
 const IDLE_PRELOAD_GAP_MS = 1800;
-const IDLE_PRELOAD_SLUGS: SiteEmbedSlug[] = ["agency", "individu"];
+const IDLE_PRELOAD_SLUGS: SiteEmbedSlug[] = ["agency"];
 
 type SiteEmbedHostProps = {
   pathname: string;
@@ -106,12 +106,21 @@ export default function SiteEmbedHost({ pathname }: SiteEmbedHostProps) {
       aria-hidden={activeSlug ? undefined : true}
     >
       {activeEmbed?.allowEmbed === false ? (
-        <section className="flex h-full flex-col items-center justify-center gap-5 p-6 text-center md:p-8">
+        <section className="flex h-full flex-col items-center justify-center-safe gap-5 overflow-auto p-6 text-center md:p-8">
           <div className="max-w-sm space-y-3">
             <h1 className="text-2xl font-semibold">{activeEmbed.title}</h1>
             <p className="text-muted-foreground">{activeEmbed.description}</p>
             <p className="text-sm text-muted-foreground">{activeEmbed.title} doesn’t support viewing inside another website.</p>
           </div>
+          {activeEmbed.preview ? (
+            <img
+              src={activeEmbed.preview.src}
+              alt={activeEmbed.preview.alt ?? ""}
+              className="h-auto w-auto max-h-[30dvh] max-w-full min-h-0 rounded-xl border border-border object-contain"
+              width={1280}
+              height={800}
+            />
+          ) : null}
           <a href={activeEmbed.url} target="_blank" rel="noopener noreferrer" className="rounded-full bg-foreground px-5 py-3 text-background">
             Open {activeEmbed.title}<span className="sr-only"> in a new tab</span>
           </a>

@@ -185,6 +185,7 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
             >
               <h3 id={`${id}-name`}>{project.name}</h3>
               <IconArrowUpRight className="size-3" aria-hidden="true" />
+              {project.linkDomain ? <span className="text-sm font-normal text-muted-foreground">{project.linkDomain}</span> : null}
               {project.link.startsWith("https://") ? <span className="sr-only">(opens in new tab)</span> : null}
             </a>
             <p id={`${id}-description`}>{project.description}</p>
@@ -259,11 +260,11 @@ function ProjectCarousel({ project }: { project: ProjectApp }) {
         <div className="project-carousel-track">
           {(project.portrait ? [0, 1, 2] : [0, 1]).map((copy) => (
             <div key={copy} ref={copy === 0 ? firstGroup : undefined} className="project-carousel-group" aria-hidden={copy > 0 ? true : undefined}>
-              {project.previews.map((src, index) => (
+              {project.previews.map(({ src, alt }, index) => (
                 <img
                   key={src}
                   src={src}
-                  alt={copy === 0 ? `${project.name} preview ${index + 1}` : ""}
+                  alt={copy === 0 ? (alt ?? `${project.name} preview ${index + 1}`) : ""}
                   className={`project-preview-shot${project.portrait ? " project-preview-shot--portrait" : ""}`}
                   width={project.portrait ? 104 : 232}
                   height={144}

@@ -1,19 +1,61 @@
+export type ProjectScreenshot = {
+  src: string;
+  alt?: string;
+};
+
 export type ProjectApp = {
   slug: string;
   name: string;
   description: string;
   image: string;
   link: string;
-  previews: string[];
+  previews: ProjectScreenshot[];
+  linkDomain?: string;
   logoScale?: number;
   backgroundColor?: string;
   portrait?: boolean;
   hidden?: boolean;
 };
 
-function previews(slug: string, extension = "webp") {
-  return [1, 2, 3].map((index) => `/projects/previews/${slug}-${index}.${extension}`);
+function previews(
+  slug: string,
+  { extension = "webp", alt }: { extension?: string; alt?: [string, string, string] } = {},
+): ProjectScreenshot[] {
+  return [1, 2, 3].map((index) => ({
+    src: `/projects/previews/${slug}-${index}.${extension}`,
+    alt: alt?.[index - 1],
+  }));
 }
+
+export const PSFR = {
+  name: "PSFR",
+  description: "PS5 Remote Play on Mac with frame generation from 30 to 60 FPS",
+  image: "/projects/psfr.png",
+  link: "https://psfr.jeremybosma.nl/",
+  previews: [
+    { src: "/projects/previews/psfr-1.webp", alt: "PSFR’s Mac player streaming a PS5 game" },
+    { src: "/projects/previews/psfr-2.webp", alt: "PSFR’s GTA VI feature page" },
+    { src: "/projects/previews/psfr-3.webp", alt: "GTA VI gameplay preview on the PSFR feature page" },
+  ],
+};
+
+export const INDIVIDU_URL = "https://individu.ai/";
+export const INDIVIDU_PREVIEWS = previews("individu", {
+  alt: [
+    "Individu’s sample assistant workspace on the public landing page",
+    "Sample morning briefing and daily tasks",
+    "Individu example for creating an item from a sentence or photo",
+  ],
+});
+
+export const FULLDEV_PREVIEWS = previews("fulldev", {
+  extension: "jpg",
+  alt: [
+    "Fulldev’s app catalog, featuring Sites and Comments",
+    "Fulldev Sites public website editor preview",
+    "Fulldev Scan public demo showing the progress of an example scan",
+  ],
+});
 
 export const AGENCY_APPS: ProjectApp[] = [
   {
@@ -21,8 +63,9 @@ export const AGENCY_APPS: ProjectApp[] = [
     name: "Individu",
     description: "Let AI work in the apps you use everyday",
     image: "/projects/individu.png",
-    link: "/site/individu",
-    previews: previews("individu"),
+    link: INDIVIDU_URL,
+    linkDomain: "individu.ai",
+    previews: INDIVIDU_PREVIEWS,
   },
   {
     slug: "integrate",
@@ -32,7 +75,7 @@ export const AGENCY_APPS: ProjectApp[] = [
     image: "/projects/integrate-app.png",
     backgroundColor: "#faf9f6",
     link: "/site/integrate",
-    previews: previews("integrate", "jpg"),
+    previews: previews("integrate", { extension: "jpg" }),
   },
   {
     slug: "hedge-club",
@@ -77,7 +120,9 @@ export const AGENCY_APPS: ProjectApp[] = [
     description: "AI-assisted financial due diligence with source-linked analysis, quality of earnings, and CPA review",
     image: "/projects/aiassure-mark.png",
     link: "/site/aiassure",
-    previews: previews("aiassure"),
+    previews: previews("aiassure", {
+      alt: ["Sample figure traced to its source worksheet", "Reviewer sign-off and evidence history", "Sample engagement request list and source-linked findings"],
+    }),
   },
   {
     slug: "sfina",
@@ -86,7 +131,9 @@ export const AGENCY_APPS: ProjectApp[] = [
     image: "/projects/sfina-mark.svg",
     backgroundColor: "#19293c",
     link: "/site/sfina",
-    previews: previews("sfina"),
+    previews: previews("sfina", {
+      alt: ["Sfina’s product page with an inland vessel model", "Sample vessel operations dashboard", "Sfina’s container planning preview"],
+    }),
   },
   {
     slug: "forma",
@@ -112,7 +159,9 @@ export const AGENCY_APPS: ProjectApp[] = [
     image: "/projects/revyocollect.svg",
     backgroundColor: "#9b4432",
     link: "/site/revyocollect",
-    previews: previews("revyocollect"),
+    previews: previews("revyocollect", {
+      alt: ["Revyo Collect’s landing page and sample invoice overview", "Sample receivables workspace and invoice statuses", "Example invoice follow-up and approval workflow"],
+    }),
   },
   {
     slug: "yieldbuddy",
@@ -121,7 +170,9 @@ export const AGENCY_APPS: ProjectApp[] = [
     image: "/projects/yieldbuddy-mark.svg",
     backgroundColor: "#3ee08f",
     link: "/site/yieldbuddy",
-    previews: previews("yieldbuddy"),
+    previews: previews("yieldbuddy", {
+      alt: ["Yieldbuddy preview landing page for dividend income", "Sample dividend income plan in the Yieldbuddy preview", "Yieldbuddy preview’s ticker research examples"],
+    }),
   },
   {
     slug: "outfitsbio",
@@ -130,7 +181,9 @@ export const AGENCY_APPS: ProjectApp[] = [
     image: "/projects/outfitsbio.svg",
     backgroundColor: "#E75900",
     link: "/site/outfitsbio",
-    previews: previews("outfitsbio"),
+    previews: previews("outfitsbio", {
+      alt: ["Outfits.bio landing page introducing its wardrobe and styling tools", "Shoppable outfit tags in the public product preview", "Outfit picker and AI styling previews"],
+    }),
   },
 ];
 
@@ -151,6 +204,8 @@ export const FULLDEV_APPS: ProjectApp[] = [
     description: "A collection of Astro components and blocks for building websites",
     image: "/projects/fulldev-ui-mark.svg",
     link: "https://ui.full.dev/",
-    previews: previews("fulldev-ui"),
+    previews: previews("fulldev-ui", {
+      alt: ["Fulldev UI landing page for Astro, React, and Liquid", "Fulldev UI accordion component demo and documentation", "Fulldev UI block library"],
+    }),
   },
 ];

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { ExpandableMedia } from "@/components/expandable-media";
 import { ExpandablePhoto } from "@/components/expandable-photo";
 import { HoverSlideItem, HoverSlideList } from "@/components/hover-slide-list";
 import { ProjectAppGrid } from "@/components/project-app-grid";
-import { AGENCY_APPS, FULLDEV_APPS } from "@/lib/project-apps";
+import { AGENCY_APPS, FULLDEV_APPS, FULLDEV_PREVIEWS, PSFR, type ProjectScreenshot } from "@/lib/project-apps";
 import { useInstallHoverSlideLists } from "@/lib/hover-slide-list-dom";
 import { sectionProps } from "@/components/layouts/client-shell";
 import { CONTACT_EMAIL } from "@/lib/site";
@@ -87,8 +88,8 @@ const alfacollege = "/alfa-college.png";
 /** Which captured screenshot (1–3) shows in each hover slot: left, right, top. */
 const PROJECT_PREVIEW_ORDER: readonly [number, number, number] = [2, 3, 1];
 
-function projectPreviews(slug: string): string[] {
-  return PROJECT_PREVIEW_ORDER.map((n) => `/projects/previews/${slug}-${n}.jpg`);
+function projectPreviews(slug: string): ProjectScreenshot[] {
+  return PROJECT_PREVIEW_ORDER.map((n) => ({ src: `/projects/previews/${slug}-${n}.jpg` }));
 }
 
 export default function HomePage() {
@@ -198,7 +199,7 @@ export default function HomePage() {
         </HoverSlideList>
         <ProjectAppGrid projects={AGENCY_APPS} label="Projects by Internet Engineering" />
         <HoverSlideList className="mt-7 flex flex-col -mx-3 overflow-visible">
-          <ProjectCard name="Internship at full.dev" description="Web development agency that's also building devtools" image={fulldev} link="https://full.dev" previewImages={projectPreviews("fulldev")} />
+          <ProjectCard name="Internship at full.dev" description="Web development agency that's also building devtools" image={fulldev} link="https://full.dev" previewImages={PROJECT_PREVIEW_ORDER.map((n) => FULLDEV_PREVIEWS[n - 1])} />
           {/* <ProjectCard name="Clipras" description="Get paid to post AI generated clips from creator and brand campaigns fairly by web3" image={clipras} link="https://clipras.com" /> */}
           {/* <ProjectCard name="seavan" description="AI Automated container planning" image={seavan} link="https://seavan.app" /> */}
           {/* <ProjectCard name="vesselspro" description="A better solution to fleet management, ship maintenance, and more for privates and major shipping companies" image={vesselspro} link="https://vessels.pro" /> */}
@@ -206,6 +207,25 @@ export default function HomePage() {
           <ProjectCard name="outfitsbio" description="Keep track of your clothing, go shopping, share, and find outfit inspiration" image={outfitsbio} link="https://outfitsbio.com" /> */}
         </HoverSlideList>
         <ProjectAppGrid projects={FULLDEV_APPS} label="Projects at full.dev" />
+        <div className="mt-7">
+          <HoverSlideList className="flex flex-col -mx-3 overflow-visible">
+            <ProjectCard name={PSFR.name} description={PSFR.description} image={PSFR.image} link={PSFR.link} previewImages={[]} />
+          </HoverSlideList>
+          <div className="grid grid-cols-3 gap-2 sm:ml-[104px]" role="group" aria-label="PSFR screenshots">
+            {PSFR.previews.map(({ src, alt }) => (
+              <ExpandableMedia
+                key={src}
+                src={src}
+                alt={alt}
+                className="min-w-0 overflow-hidden rounded-lg border border-border focus-visible:outline-2"
+                thumbnailClassName="aspect-[8/5] object-cover"
+                width={1280}
+                height={800}
+                loading="lazy"
+              />
+            ))}
+          </div>
+        </div>
       </HomeSection>
 
       <HomeSection delay={0.3} skipEntrance={skipEntrance}>
@@ -251,15 +271,15 @@ type ProjectProps = {
   image: string;
   link: string;
   /** Up to 3 landscape preview images (16:9). Omit for placeholders; pass [] to hide. */
-  previewImages?: string[];
+  previewImages?: ProjectScreenshot[];
 };
 
-function ProjectPreviewMedia({ src, index }: { src?: string; index: number }) {
-  if (src) {
+function ProjectPreviewMedia({ preview, index }: { preview?: ProjectScreenshot; index: number }) {
+  if (preview) {
     return (
       <img
-        src={src}
-        alt=""
+        src={preview.src}
+        alt={preview.alt ?? ""}
         className="h-full w-full object-cover"
         loading="lazy"
         width={160}
@@ -301,16 +321,16 @@ function ProjectCard({ name, description, image, link, previewImages }: ProjectP
       <div className="flex items-center gap-3">
         <div className="relative h-14 w-[92px] shrink-0 overflow-visible pointer-events-none">
           {showPreviews
-            ? previews.map((previewSrc, slotIndex) => {
+            ? previews.map((preview, slotIndex) => {
                 const slot = PROJECT_PREVIEW_SLOTS[slotIndex];
                 if (!slot) return null;
 
                 return (
                   <div
-                    key={previewSrc ?? slotIndex}
+                    key={preview?.src ?? slotIndex}
                     className={`absolute w-[76px] aspect-video overflow-hidden rounded-md bg-secondary/60 shadow-md ring-1 ring-border/30 transition-all duration-300 ease-out ${slot.position}`}
                   >
-                    <ProjectPreviewMedia src={previewSrc} index={slotIndex} />
+                    <ProjectPreviewMedia preview={preview} index={slotIndex} />
                   </div>
                 );
               })

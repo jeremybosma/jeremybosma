@@ -1,8 +1,11 @@
+import { INDIVIDU_PREVIEWS, INDIVIDU_URL, type ProjectScreenshot } from "@/lib/project-apps";
+
 export type SiteEmbed = {
   title: string;
   description: string;
   url: string;
   allowEmbed?: boolean;
+  preview?: ProjectScreenshot;
 };
 
 /** In-app iframe embeds. Agency is also linked from the sidebar; others are homepage-only. */
@@ -15,7 +18,9 @@ export const SITE_EMBEDS = {
   individu: {
     title: "Individu",
     description: "Let AI work in the apps you use everyday.",
-    url: "https://individu.ai",
+    url: INDIVIDU_URL,
+    allowEmbed: false,
+    preview: INDIVIDU_PREVIEWS[0],
   },
   integrate: {
     title: "Integrate",
