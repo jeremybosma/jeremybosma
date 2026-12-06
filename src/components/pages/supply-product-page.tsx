@@ -1,7 +1,6 @@
 import { IconChevronLeft } from "@/lib/symbols-react";
 import ProductDetailGallery from "@/components/pages/product-detail-gallery";
 import ProductDetailPanel from "@/components/pages/product-detail-panel";
-import { SupplyProductHero } from "@/components/supply-product-hero";
 import type { SupplyProductPageData } from "@/lib/supply-product-page";
 
 export default function SupplyProductPage(props: SupplyProductPageData) {
@@ -19,11 +18,6 @@ export default function SupplyProductPage(props: SupplyProductPageData) {
 
       <div className="grid md:grid-cols-2 gap-8 min-w-0 flex-1">
         <div>
-          <SupplyProductHero
-            productId={product.id}
-            productTitle={product.title}
-            imageUrl={defaultImage}
-          />
           <ProductDetailGallery
             client:load
             product={product}

@@ -1,5 +1,9 @@
 import React from "react";
-import type { PrintifyProduct, PrintifyVariant } from "@/lib/printify";
+import type {
+  PrintifyImage,
+  PrintifyProduct,
+  PrintifyVariant,
+} from "@/lib/printify";
 import { getEnabledVariants } from "@/lib/printify";
 
 export type ProductDetailData = {
@@ -19,7 +23,6 @@ type ProductDetailState = {
   selectedColor: number | null;
   selectedSize: number | null;
   selectedImageIndex: number;
-  lightboxOpen: boolean;
   sizeUnit: "cm" | "in";
 };
 
@@ -27,17 +30,68 @@ type Store = {
   data: ProductDetailData;
   state: ProductDetailState;
   listeners: Set<() => void>;
-  initialVariantId: number | undefined;
 };
 
 const stores = new Map<string, Store>();
 
+function findVariant(
+  data: ProductDetailData,
+  selectedColor: number | null,
+  selectedSize: number | null
+) {
+  const { enabledVariants } = data;
+
+  if (!selectedColor && !selectedSize) return enabledVariants.at(0);
+
+  return enabledVariants.find((v) => {
+    const hasColor = selectedColor ? v.options.includes(selectedColor) : true;
+    const hasSize = selectedSize ? v.options.includes(selectedSize) : true;
+    return hasColor && hasSize;
+  });
+}
+
+function imagesForVariant(
+  product: PrintifyProduct,
+  variant: PrintifyVariant | undefined
+) {
+  if (!variant) return product.images;
+
+  const images = product.images.filter((img) =>
+    img.variant_ids.includes(variant.id)
+  );
+
+  return images.length > 0 ? images : product.images;
+}
+
+function preferredImageIndex(images: PrintifyImage[]) {
+  const defaultIndex = images.findIndex((img) => img.is_default);
+  if (defaultIndex >= 0) return defaultIndex;
+  const frontIndex = images.findIndex((img) => img.position === "front");
+  return frontIndex >= 0 ? frontIndex : 0;
+}
+
+function selectionState(
+  data: ProductDetailData,
+  selectedColor: number | null,
+  selectedSize: number | null
+) {
+  const variant = findVariant(data, selectedColor, selectedSize);
+  return {
+    selectedColor,
+    selectedSize,
+    selectedImageIndex: preferredImageIndex(
+      imagesForVariant(data.product, variant)
+    ),
+  };
+}
+
 function createInitialState(data: ProductDetailData): ProductDetailState {
   return {
-    selectedColor: data.colors.at(0)?.id ?? null,
-    selectedSize: data.sizes.at(0)?.id ?? null,
-    selectedImageIndex: 0,
-    lightboxOpen: false,
+    ...selectionState(
+      data,
+      data.colors.at(0)?.id ?? null,
+      data.sizes.at(0)?.id ?? null
+    ),
     sizeUnit: "cm",
   };
 }
@@ -54,7 +108,6 @@ function getStore(productId: string, data?: ProductDetailData): Store {
     data,
     state: createInitialState(data),
     listeners: new Set(),
-    initialVariantId: undefined,
   };
   stores.set(productId, store);
   return store;
@@ -69,12 +122,25 @@ function patchState(store: Store, patch: Partial<ProductDetailState>) {
   emit(store);
 }
 
-export function useProductDetailStore(
-  data: ProductDetailData,
-  options?: { effects?: boolean }
+function selectOptions(
+  store: Store,
+  selectedColor: number | null,
+  selectedSize: number | null
 ) {
+  const { state, data } = store;
+  const previous = findVariant(data, state.selectedColor, state.selectedSize);
+  const next = findVariant(data, selectedColor, selectedSize);
+
+  if (previous?.id === next?.id) {
+    patchState(store, { selectedColor, selectedSize });
+    return;
+  }
+
+  patchState(store, selectionState(data, selectedColor, selectedSize));
+}
+
+export function useProductDetailStore(data: ProductDetailData) {
   const store = getStore(data.product.id, data);
-  const runEffects = options?.effects ?? false;
 
   const snapshot = React.useSyncExternalStore(
     (listener) => {
@@ -85,77 +151,18 @@ export function useProductDetailStore(
     () => store.state
   );
 
-  const selectedVariant = React.useMemo(() => {
-    const { selectedColor, selectedSize } = snapshot;
-    const { enabledVariants } = store.data;
+  const selectedVariant = React.useMemo(
+    () => findVariant(store.data, snapshot.selectedColor, snapshot.selectedSize),
+    [snapshot.selectedColor, snapshot.selectedSize, store.data]
+  );
 
-    if (!selectedColor && !selectedSize) return enabledVariants.at(0);
-
-    return enabledVariants.find((v) => {
-      const hasColor = selectedColor ? v.options.includes(selectedColor) : true;
-      const hasSize = selectedSize ? v.options.includes(selectedSize) : true;
-      return hasColor && hasSize;
-    });
-  }, [snapshot.selectedColor, snapshot.selectedSize, store.data]);
-
-  const variantImages = React.useMemo(() => {
-    const { product } = store.data;
-    if (!selectedVariant) return product.images;
-
-    const images = product.images.filter((img) =>
-      img.variant_ids.includes(selectedVariant.id)
-    );
-
-    return images.length > 0 ? images : product.images;
-  }, [selectedVariant, store.data]);
+  const variantImages = React.useMemo(
+    () => imagesForVariant(store.data.product, selectedVariant),
+    [selectedVariant, store.data]
+  );
 
   const currentImage =
     variantImages.at(snapshot.selectedImageIndex) ?? variantImages.at(0);
-
-  React.useEffect(() => {
-    if (!runEffects) return;
-
-    const variantId = selectedVariant?.id;
-    if (store.initialVariantId === undefined) {
-      store.initialVariantId = variantId;
-      return;
-    }
-    if (store.initialVariantId === variantId) return;
-    store.initialVariantId = variantId;
-
-    const { defaultImage } = store.data;
-    if (!defaultImage) {
-      patchState(store, { selectedImageIndex: 0 });
-      return;
-    }
-    const idx = variantImages.findIndex((img) => img.src === defaultImage);
-    patchState(store, { selectedImageIndex: idx >= 0 ? idx : 0 });
-  }, [runEffects, selectedVariant?.id, variantImages, store]);
-
-  React.useEffect(() => {
-    if (!runEffects) return;
-
-    const button = document.querySelector(
-      `[data-supply-hero-btn="${store.data.product.id}"]`
-    );
-    if (!(button instanceof HTMLButtonElement)) return;
-
-    const openLightbox = () => patchState(store, { lightboxOpen: true });
-    button.addEventListener("click", openLightbox);
-    return () => button.removeEventListener("click", openLightbox);
-  }, [runEffects, store]);
-
-  React.useEffect(() => {
-    if (!runEffects || !currentImage) return;
-
-    for (const img of document.querySelectorAll<HTMLImageElement>(
-      `img[data-supply-hero="${store.data.product.id}"]`
-    )) {
-      if (img.src !== currentImage.src) {
-        img.src = currentImage.src;
-      }
-    }
-  }, [runEffects, currentImage?.src, store]);
 
   const isVariantAvailable = React.useCallback(
     (colorId: number | null, sizeId: number | null) => {
@@ -176,13 +183,11 @@ export function useProductDetailStore(
     currentImage,
     isVariantAvailable,
     setSelectedColor: (selectedColor: number | null) =>
-      patchState(store, { selectedColor }),
+      selectOptions(store, selectedColor, store.state.selectedSize),
     setSelectedSize: (selectedSize: number | null) =>
-      patchState(store, { selectedSize }),
+      selectOptions(store, store.state.selectedColor, selectedSize),
     setSelectedImageIndex: (selectedImageIndex: number) =>
       patchState(store, { selectedImageIndex }),
-    setLightboxOpen: (lightboxOpen: boolean) =>
-      patchState(store, { lightboxOpen }),
     setSizeUnit: (sizeUnit: "cm" | "in") => patchState(store, { sizeUnit }),
   };
 }

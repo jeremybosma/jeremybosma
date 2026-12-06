@@ -1,5 +1,4 @@
 import React from "react";
-import { motion, AnimatePresence } from "motion/react";
 import SupplyCheckoutModal from "@/components/supply-checkout-modal";
 import { supplyTitleVtName } from "@/lib/page-view-transition";
 import { formatPrice } from "@/lib/printify";
@@ -18,13 +17,10 @@ export default function ProductDetailPanel(props: ProductDetailData) {
     selectedColor,
     selectedSize,
     selectedVariant,
-    currentImage,
-    lightboxOpen,
     isVariantAvailable,
     setSelectedColor,
     setSelectedSize,
-    setLightboxOpen,
-  } = useProductDetailStore(props, { effects: true });
+  } = useProductDetailStore(props);
 
   const { product, colors, sizes, paymentsConfigured } = data;
 
@@ -116,16 +112,6 @@ export default function ProductDetailPanel(props: ProductDetailData) {
       cancelled = true;
     };
   }, []);
-
-  React.useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setLightboxOpen(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [setLightboxOpen]);
 
   return (
     <>
@@ -252,42 +238,6 @@ export default function ProductDetailPanel(props: ProductDetailData) {
           countryCode={userCountry}
         />
       ) : null}
-
-      <AnimatePresence>
-        {lightboxOpen && currentImage && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-50 flex items-center justify-center cursor-zoom-out"
-            onClick={() => setLightboxOpen(false)}
-          >
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-black/60 backdrop-blur-md"
-            />
-
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              transition={{ type: "spring", stiffness: 300, damping: 30 }}
-              className="relative z-10 p-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <img
-                src={currentImage.src}
-                alt={`${product.title} fullscreen view`}
-                className="max-w-[90vw] max-h-[85dvh] w-auto h-auto object-contain cursor-zoom-out"
-                onClick={() => setLightboxOpen(false)}
-              />
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </>
   );
 }
