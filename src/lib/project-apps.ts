@@ -32,11 +32,6 @@ export const PSFR = {
   description: "PS5 Remote Play on Mac with frame generation from 30 to 60 FPS",
   image: "/projects/psfr.png",
   link: "https://psfr.jeremybosma.nl/",
-  previews: [
-    { src: "/projects/previews/psfr-1.webp", alt: "PSFR’s Mac player streaming a PS5 game" },
-    { src: "/projects/previews/psfr-2.webp", alt: "PSFR’s GTA VI feature page" },
-    { src: "/projects/previews/psfr-3.webp", alt: "GTA VI gameplay preview on the PSFR feature page" },
-  ],
 };
 
 export const INDIVIDU_URL = "https://individu.ai/";
