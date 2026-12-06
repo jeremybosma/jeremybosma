@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ExpandableMedia } from "@/components/expandable-media";
 import { ExpandablePhoto } from "@/components/expandable-photo";
 import { HoverSlideItem, HoverSlideList } from "@/components/hover-slide-list";
 import { ProjectAppGrid } from "@/components/project-app-grid";
@@ -207,25 +206,9 @@ export default function HomePage() {
           <ProjectCard name="outfitsbio" description="Keep track of your clothing, go shopping, share, and find outfit inspiration" image={outfitsbio} link="https://outfitsbio.com" /> */}
         </HoverSlideList>
         <ProjectAppGrid projects={FULLDEV_APPS} label="Projects at full.dev" />
-        <div className="mt-7">
-          <HoverSlideList className="flex flex-col -mx-3 overflow-visible">
-            <ProjectCard name={PSFR.name} description={PSFR.description} image={PSFR.image} link={PSFR.link} previewImages={[]} />
-          </HoverSlideList>
-          <div className="grid grid-cols-3 gap-2 sm:ml-[104px]" role="group" aria-label="PSFR screenshots">
-            {PSFR.previews.map(({ src, alt }) => (
-              <ExpandableMedia
-                key={src}
-                src={src}
-                alt={alt}
-                className="min-w-0 overflow-hidden rounded-lg border border-border focus-visible:outline-2"
-                thumbnailClassName="aspect-[8/5] object-cover"
-                width={1280}
-                height={800}
-                loading="lazy"
-              />
-            ))}
-          </div>
-        </div>
+        <HoverSlideList className="mt-7 flex flex-col -mx-3 overflow-visible">
+          <ProjectCard name={PSFR.name} description={PSFR.description} image={PSFR.image} link={PSFR.link} previewImages={[]} />
+        </HoverSlideList>
       </HomeSection>
 
       <HomeSection delay={0.3} skipEntrance={skipEntrance}>
