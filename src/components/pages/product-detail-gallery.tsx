@@ -17,6 +17,10 @@ const VIEWER_BUTTON_CLASS =
   "flex size-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-opacity outline-none hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-30";
 
 function imageLabels(title: string, images: PrintifyImage[]) {
+  if (images.length === 1 && !POSITION_LABELS[images[0].position]) {
+    return [`${title} product image`];
+  }
+
   return images.map((img, index) => {
     const label = POSITION_LABELS[img.position];
     const unique =
