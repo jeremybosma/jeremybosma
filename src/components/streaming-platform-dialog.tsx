@@ -1,4 +1,4 @@
-import { useState, useEffect, useId, useRef } from "react";
+import { useState, useEffect, useId, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { IconAppleLogo, IconPlayFill, IconFilmStack, IconYoutubeLogo } from "@/lib/symbols-react";
@@ -12,6 +12,7 @@ interface StreamingPlatformDialogProps {
     trackTitle: string;
     trackArtist: string;
     albumArt?: string;
+    returnFocusRef?: RefObject<HTMLElement | null>;
 }
 
 function SpotifyIcon({ className }: { className?: string }) {
@@ -29,28 +30,53 @@ export function StreamingPlatformDialog({
     trackTitle,
     trackArtist,
     albumArt,
+    returnFocusRef,
 }: StreamingPlatformDialogProps) {
     const [rememberPreference, setRememberPreference] = useState(false);
     const overlayRef = useRef<HTMLDivElement>(null);
+    const dialogRef = useRef<HTMLDivElement>(null);
     const firstOptionRef = useRef<HTMLButtonElement>(null);
     const titleId = useId();
 
     useEffect(() => {
         if (!isOpen) return;
 
-        const handleEscape = (e: KeyboardEvent) => {
-            if (e.key === "Escape") onClose();
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") {
+                onClose();
+                return;
+            }
+            if (e.key !== "Tab" || !dialogRef.current) return;
+
+            const focusable = Array.from(
+                dialogRef.current.querySelectorAll<HTMLElement>(
+                    "button:not([disabled]), input:not([disabled])"
+                )
+            );
+            if (focusable.length === 0) return;
+
+            e.preventDefault();
+            const current = focusable.indexOf(document.activeElement as HTMLElement);
+            const step = e.shiftKey ? -1 : 1;
+            const next =
+                current === -1
+                    ? e.shiftKey
+                        ? focusable.length - 1
+                        : 0
+                    : (current + step + focusable.length) % focusable.length;
+            focusable[next].focus();
         };
 
-        document.addEventListener("keydown", handleEscape);
-        return () => document.removeEventListener("keydown", handleEscape);
+        document.addEventListener("keydown", handleKeyDown);
+        return () => document.removeEventListener("keydown", handleKeyDown);
     }, [isOpen, onClose]);
 
     useEffect(() => {
         if (!isOpen) return;
 
         const returnFocusTo =
-            document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            returnFocusRef?.current ??
+            (document.activeElement instanceof HTMLElement ? document.activeElement : null);
         const previousOverflow = document.body.style.overflow;
         const inertedSiblings = Array.from(document.body.children).filter(
             (element): element is HTMLElement =>
@@ -68,7 +94,7 @@ export function StreamingPlatformDialog({
             document.body.style.overflow = previousOverflow;
             if (returnFocusTo?.isConnected) returnFocusTo.focus({ preventScroll: true });
         };
-    }, [isOpen]);
+    }, [isOpen, returnFocusRef]);
 
     const platforms = [
         {
@@ -115,6 +141,7 @@ export function StreamingPlatformDialog({
 
                     {/* Dialog */}
                     <motion.div
+                        ref={dialogRef}
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby={titleId}
