@@ -3,7 +3,6 @@ import { useLightboxContext } from "@ramka/react";
 import * as Lightbox from "@ramka/react/lightbox";
 import { supplyImageVtName } from "@/lib/page-view-transition";
 import type { PrintifyImage } from "@/lib/printify";
-import { IconChevronLeft, IconChevronRight, IconXmark } from "@/lib/symbols-react";
 import type { ProductDetailData } from "@/lib/use-product-detail";
 import { useProductDetailStore } from "@/lib/use-product-detail";
 
@@ -13,8 +12,11 @@ const POSITION_LABELS: Record<string, string> = {
   neck: "neck print",
 };
 
-const VIEWER_BUTTON_CLASS =
-  "flex size-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-opacity outline-none hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-30";
+const SLIDES_GEOMETRY = {
+  "--slide-size":
+    "min(calc(100cqw - 2 * var(--viewer-inline)), calc(100cqh - var(--viewer-top) - var(--viewer-bottom)))",
+  "--slide-spacer": "calc((100cqw - var(--slide-size)) / 2 - var(--viewer-gap))",
+} as React.CSSProperties;
 
 function imageLabels(title: string, images: PrintifyImage[]) {
   if (images.length === 1 && !POSITION_LABELS[images[0].position]) {
@@ -102,42 +104,51 @@ export default function ProductDetailGallery(props: ProductDetailData) {
         <Lightbox.Backdrop className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md opacity-0 transition-opacity duration-[var(--lightbox-pull-snap-duration,var(--lightbox-vt-duration,360ms))] ease-out data-[open]:opacity-[calc(1_-_var(--lightbox-pull-progress,0)_*_0.6)] starting:data-[open]:opacity-0 data-[pulling]:transition-none" />
         <Lightbox.Content
           aria-label={`${product.title} images`}
-          className="fixed inset-0 z-50 flex cursor-zoom-out overscroll-contain opacity-0 outline-none transition-opacity duration-[var(--lightbox-vt-duration,360ms)] ease-out data-[open]:opacity-100 starting:data-[open]:opacity-0"
+          className={`group fixed inset-0 z-50 flex flex-col overscroll-contain opacity-0 outline-none transition-opacity duration-[var(--lightbox-vt-duration,360ms)] ease-out data-[open]:opacity-100 starting:data-[open]:opacity-0 [--viewer-gap:0.75rem] [--viewer-inline:2rem] [--viewer-thumb:3.5rem] [--viewer-top:1.5rem] md:[--viewer-gap:1.25rem] md:[--viewer-thumb:4rem] md:[--viewer-top:3rem] ${
+            hasMultiple
+              ? "[--viewer-bottom:calc(var(--viewer-thumb)_+_2.5rem_+_env(safe-area-inset-bottom,0px))]"
+              : "[--viewer-bottom:var(--viewer-top)]"
+          }`}
         >
+          <Lightbox.Close
+            aria-label="Close"
+            className="pointer-events-none absolute right-4 top-4 z-10 rounded-full bg-black/60 px-3 py-1.5 text-[13px] text-white opacity-0 outline-none backdrop-blur-sm focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-white"
+          >
+            Close
+          </Lightbox.Close>
+
           <ViewerSlides images={variantImages} labels={labels} />
 
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between p-4">
-            {hasMultiple ? (
-              <Lightbox.Counter className="rounded-full bg-black/60 px-3 py-1.5 text-[13px] tabular-nums text-white backdrop-blur-sm" />
-            ) : (
-              <span />
-            )}
-            <Lightbox.Close
-              aria-label="Close"
-              className={`pointer-events-auto cursor-pointer ${VIEWER_BUTTON_CLASS}`}
-            >
-              <IconXmark className="size-3.5" fill="currentColor" aria-hidden />
-            </Lightbox.Close>
-          </div>
-
           {hasMultiple ? (
-            <>
-              <Lightbox.Previous
-                aria-label="Previous image"
-                className={`absolute left-4 top-1/2 hidden -translate-y-1/2 cursor-pointer sm:flex ${VIEWER_BUTTON_CLASS}`}
-              >
-                <IconChevronLeft className="size-4" fill="currentColor" aria-hidden />
-              </Lightbox.Previous>
-              <Lightbox.Next
-                aria-label="Next image"
-                className={`absolute right-4 top-1/2 hidden -translate-y-1/2 cursor-pointer sm:flex ${VIEWER_BUTTON_CLASS}`}
-              >
-                <IconChevronRight className="size-4" fill="currentColor" aria-hidden />
-              </Lightbox.Next>
-            </>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-3 pb-[calc(1rem_+_env(safe-area-inset-bottom,0px))] transition-opacity duration-200 group-data-[zoomed]:opacity-0">
+              <Lightbox.ThumbnailStrip className="pointer-events-auto relative w-full max-w-[36rem] py-[0.3125rem] [mask-image:linear-gradient(to_right,transparent,#000_2rem,#000_calc(100%_-_2rem),transparent)] group-data-[zoomed]:pointer-events-none">
+                <Lightbox.ThumbnailStripTrack
+                  aria-label="Product image thumbnails"
+                  className="flex w-max items-center gap-2"
+                >
+                  {variantImages.map((img, index) => (
+                    <Lightbox.Thumbnail
+                      key={img.src}
+                      index={index}
+                      aria-label={`Show ${labels[index]}`}
+                      className="relative block size-(--viewer-thumb) shrink-0 cursor-pointer overflow-hidden rounded-md bg-secondary outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    >
+                      <img
+                        src={img.src}
+                        alt=""
+                        className="pointer-events-none size-full object-cover"
+                        draggable={false}
+                      />
+                    </Lightbox.Thumbnail>
+                  ))}
+                </Lightbox.ThumbnailStripTrack>
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute left-1/2 top-1/2 size-[calc(var(--viewer-thumb)_+_10px)] -translate-x-1/2 -translate-y-1/2 rounded-[0.625rem] border-2 border-white"
+                />
+              </Lightbox.ThumbnailStrip>
+            </div>
           ) : null}
-
-          <Lightbox.Caption className="pointer-events-none absolute inset-x-0 bottom-0 p-4 text-center text-[13px] text-white/80" />
         </Lightbox.Content>
       </Lightbox.Portal>
     </Lightbox.Root>
@@ -151,15 +162,35 @@ function ViewerSlides({
   images: PrintifyImage[];
   labels: string[];
 }) {
-  const { setOpen } = useLightboxContext();
+  const { activeIndex, setOpen, navigate } = useLightboxContext();
 
   return (
     <Lightbox.Slides
       aria-label="Product images"
       aria-roledescription="carousel"
-      className="h-full w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="min-h-0 flex-1 gap-(--viewer-gap) [scrollbar-width:none] before:flex-[0_0_var(--slide-spacer)] before:content-[''] after:flex-[0_0_var(--slide-spacer)] after:content-[''] [&::-webkit-scrollbar]:hidden"
+      style={SLIDES_GEOMETRY}
       onClick={(e) => {
-        if (!(e.target as Element).closest("[data-ramka-media], button")) {
+        const target = e.target as Element;
+        const slide = target.closest("[data-ramka-slide]");
+        const index = slide
+          ? Array.from(e.currentTarget.children).indexOf(slide)
+          : -1;
+        if (slide && index >= 0 && index !== activeIndex) {
+          const media = slide.querySelector("[data-ramka-media]");
+          const box = media?.getBoundingClientRect();
+          if (
+            !box ||
+            (e.clientX >= box.left &&
+              e.clientX <= box.right &&
+              e.clientY >= box.top &&
+              e.clientY <= box.bottom)
+          ) {
+            navigate(index, "button");
+            return;
+          }
+        }
+        if (!target.closest("[data-ramka-media], button")) {
           setOpen(false);
         }
       }}
@@ -167,18 +198,17 @@ function ViewerSlides({
       {images.map((img, index) => (
         <Lightbox.Slide
           key={img.src}
-          className="h-full min-w-full flex-[0_0_100%] px-4 py-16 sm:px-[8vw] sm:py-[8dvh]"
+          className="h-full min-w-0 flex-[0_0_var(--slide-size)] pt-(--viewer-top) pb-(--viewer-bottom)"
         >
           <Lightbox.Item
             index={index}
             itemId={img.src}
-            caption={labels[index]}
             aria-roledescription="slide"
             aria-label={`${index + 1} of ${images.length}`}
-            className="h-full w-full"
+            className="h-full w-full cursor-pointer data-[active]:cursor-default"
           >
             <Lightbox.Zoom>
-              <Lightbox.Media className="m-auto cursor-default">
+              <Lightbox.Media className="m-auto">
                 <img
                   src={img.src}
                   alt={labels[index]}
