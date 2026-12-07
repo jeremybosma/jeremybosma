@@ -17,7 +17,7 @@ export function ExpandablePhoto({
   return (
     <ExpandableMedia
       {...props}
-      className="shrink-0 overflow-hidden rounded-full"
+      className="shrink-0 rounded-full"
       thumbnailClassName={className}
     />
   );

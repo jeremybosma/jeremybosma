@@ -1,143 +1,22 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { createPortal, flushSync } from "react-dom";
-import {
-  mediaTransitionStyle,
-  runLightboxViewTransition,
-  supportsViewTransition,
-} from "@/lib/lightbox-view-transition";
+import * as Lightbox from "@ramka/react/lightbox";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { PATHNAME_SYNC_EVENT } from "@/lib/pathname-sync";
 
-const VT_NAME = "gallery-photo";
-
-function isVideoSrc(src: string): boolean {
-  return /\.(mp4|webm|mov)(\?|$)/i.test(src);
-}
+const ITEM_ID = "media";
+const ITEM_IDS = [ITEM_ID];
+const expandedClassName = "block max-h-[85dvh] w-auto max-w-[90vw] object-contain";
 
 type VideoSource = { src: string; type: string };
 
-function ThumbnailVideo({
-  src,
-  sources,
-  poster,
-  className = "",
-  style,
-  paused = false,
-}: {
-  src: string;
-  sources?: VideoSource[];
-  poster?: string;
-  className?: string;
-  style?: CSSProperties;
-  paused?: boolean;
-}) {
-  const ref = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    if (paused) {
-      el.pause();
-      el.muted = true;
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          el.muted = true;
-          void el.play().catch(() => {});
-        } else {
-          el.pause();
-        }
-      },
-      { threshold: 0.45 }
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [paused, src, sources]);
-
-  return (
-    <video
-      ref={ref}
-      className={className}
-      style={style}
-      poster={poster}
-      playsInline
-      loop
-      muted
-      preload="metadata"
-      tabIndex={-1}
-      aria-hidden
-    >
-      {sources?.map((source) => (
-        <source key={source.src} src={source.src} type={source.type} />
-      ))}
-      <source src={src} type="video/mp4" />
-    </video>
-  );
-}
-
-function LightboxVideo({
-  src,
-  sources,
-  canPlay,
-}: {
-  src: string;
-  sources?: VideoSource[];
-  canPlay: boolean;
-}) {
-  const ref = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    if (!canPlay) {
-      el.pause();
-      el.muted = true;
-      return;
-    }
-
-    el.muted = false;
-    void el.play().catch(() => {
-      el.muted = true;
-      void el.play().catch(() => {});
-    });
-  }, [src, canPlay]);
-
-  useEffect(() => {
-    return () => {
-      ref.current?.pause();
-    };
-  }, []);
-
-  return (
-    <video
-      ref={ref}
-      className={`max-h-[85dvh] w-auto max-w-[90vw] object-contain transition-opacity duration-200 ${
-        canPlay ? "opacity-100" : "opacity-0"
-      }`}
-      playsInline
-      loop
-      muted
-    >
-      {sources?.map((source) => (
-        <source key={source.src} src={source.src} type={source.type} />
-      ))}
-      <source src={src} type="video/mp4" />
-    </video>
-  );
-}
-
 type ExpandableMediaBase = {
+  src: string;
   className?: string;
   thumbnailClassName?: string;
 };
 
 type ExpandableImageProps = ExpandableMediaBase & {
   type?: "image";
-  src: string;
   alt: string;
   width?: number;
   height?: number;
@@ -147,7 +26,6 @@ type ExpandableImageProps = ExpandableMediaBase & {
 
 type ExpandableVideoProps = ExpandableMediaBase & {
   type: "video";
-  src: string;
   alt?: string;
   poster?: string;
   sources?: VideoSource[];
@@ -156,213 +34,179 @@ type ExpandableVideoProps = ExpandableMediaBase & {
 
 export type ExpandableMediaProps = ExpandableImageProps | ExpandableVideoProps;
 
-function isExpandableVideo(props: ExpandableMediaProps): props is ExpandableVideoProps {
-  return props.type === "video" || isVideoSrc(props.src);
+function VideoSources({ src, sources }: { src: string; sources?: VideoSource[] }) {
+  return (
+    <>
+      {sources?.map((source) => (
+        <source key={source.src} src={source.src} type={source.type || undefined} />
+      ))}
+      {!sources?.some((source) => source.src === src) ? <source src={src} /> : null}
+    </>
+  );
+}
+
+function stopVideo(video: HTMLVideoElement | null) {
+  if (!video) return;
+  video.pause();
+  video.muted = true;
+}
+
+function ThumbnailVideo({
+  src,
+  sources,
+  poster,
+  paused,
+}: Pick<ExpandableVideoProps, "src" | "sources" | "poster"> & { paused: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    video.muted = true;
+
+    if (paused) {
+      video.pause();
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          void video.play().catch(() => {});
+        } else {
+          video.pause();
+        }
+      },
+      { threshold: 0.45 }
+    );
+
+    observer.observe(video);
+    return () => {
+      observer.disconnect();
+      video.pause();
+    };
+  }, [paused, src, sources]);
+
+  return (
+    <video
+      ref={ref}
+      className="absolute inset-0 size-full object-cover"
+      poster={poster}
+      playsInline
+      loop
+      muted
+      preload="metadata"
+      tabIndex={-1}
+      aria-hidden
+    >
+      <VideoSources src={src} sources={sources} />
+    </video>
+  );
 }
 
 export function ExpandableMedia(props: ExpandableMediaProps) {
-  const {
-    className = "",
-    thumbnailClassName = "",
-  } = props;
-
-  const isVideo = isExpandableVideo(props);
-  const alt = props.type === "video" ? (props.alt ?? "Video") : props.alt;
-  const poster =
-    props.type === "video" ? props.poster : undefined;
-  const sources = props.type === "video" ? props.sources : undefined;
-  const autoPlayThumbnail = props.type === "video" && props.autoPlayThumbnail;
-  const posterSrc = poster ?? (isVideo ? undefined : props.src);
-
-  const [open, setOpen] = useState(false);
-  const [vtOnThumbnail, setVtOnThumbnail] = useState(false);
-  const [canPlay, setCanPlay] = useState(false);
-  const [portalReady, setPortalReady] = useState(false);
+  const { src, className = "", thumbnailClassName = "" } = props;
+  const videoProps = props.type === "video" ? props : undefined;
+  const imageProps = props.type !== "video" ? props : undefined;
+  const isVideo = videoProps !== undefined || /\.(mp4|webm|mov)(\?|$)/i.test(src);
+  const label = props.alt || (isVideo ? "Video" : "Image");
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [detached, setDetached] = useState(false);
 
   useEffect(() => {
-    setPortalReady(true);
+    function disposeAfterPageSwap() {
+      if (triggerRef.current?.isConnected) return;
+      window.removeEventListener(PATHNAME_SYNC_EVENT, disposeAfterPageSwap);
+      stopVideo(videoRef.current);
+      flushSync(() => setDetached(true));
+    }
+
+    window.addEventListener(PATHNAME_SYNC_EVENT, disposeAfterPageSwap);
+    return () => window.removeEventListener(PATHNAME_SYNC_EVENT, disposeAfterPageSwap);
   }, []);
 
-  const openLightbox = useCallback(() => {
-    const enablePlayback = () => {
-      if (isVideo) setCanPlay(true);
-    };
-
-    if (supportsViewTransition) {
-      flushSync(() => {
-        setCanPlay(false);
-        setVtOnThumbnail(true);
-      });
-      runLightboxViewTransition(
-        () => {
-          flushSync(() => {
-            setOpen(true);
-            setVtOnThumbnail(false);
-          });
-        },
-        undefined,
-        true,
-        enablePlayback
-      );
-    } else {
-      setOpen(true);
-      enablePlayback();
-    }
-  }, [isVideo]);
-
-  const closeLightbox = useCallback(() => {
-    if (!open) return;
-
-    if (supportsViewTransition) {
-      flushSync(() => setCanPlay(false));
-      runLightboxViewTransition(
-        () => {
-          flushSync(() => {
-            setOpen(false);
-            setVtOnThumbnail(true);
-          });
-        },
-        () => setVtOnThumbnail(false)
-      );
-    } else {
-      setCanPlay(false);
-      setOpen(false);
-    }
-  }, [open]);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && open) closeLightbox();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, closeLightbox]);
-
-  const thumbnailVtName = open ? "none" : vtOnThumbnail ? VT_NAME : undefined;
-  const thumbnailVtStyle = mediaTransitionStyle(thumbnailVtName);
-
-  const lightbox =
-    open && portalReady ? (
-      <div
-        className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center"
-        onClick={closeLightbox}
-        role="dialog"
-        aria-modal="true"
-        aria-label={alt}
-      >
-        <div
-          className="absolute inset-0 bg-black/75"
-          style={{ viewTransitionName: "gallery-scrim" }}
-          aria-hidden
-        />
-        <div
-          className="relative z-10 p-4"
-          onClick={(e) => e.stopPropagation()}
-          role="presentation"
-        >
-          <div className="relative max-h-[85dvh] max-w-[90vw] cursor-zoom-out">
-            {isVideo ? (
-              <>
-                {posterSrc ? (
-                  <img
-                    src={posterSrc}
-                    alt=""
-                    aria-hidden
-                    className={
-                      canPlay
-                        ? "pointer-events-none absolute inset-0 m-auto max-h-[85dvh] w-auto max-w-[90vw] object-contain opacity-0 transition-opacity duration-200"
-                        : "max-h-[85dvh] w-auto max-w-[90vw] object-contain"
-                    }
-                    style={mediaTransitionStyle(VT_NAME)}
-                    draggable={false}
-                  />
-                ) : (
-                  <video
-                    src={props.src}
-                    className={`max-h-[85dvh] w-auto max-w-[90vw] object-contain ${
-                      canPlay ? "opacity-0" : ""
-                    }`}
-                    style={mediaTransitionStyle(VT_NAME)}
-                    playsInline
-                    muted
-                    preload="metadata"
-                    tabIndex={-1}
-                    aria-hidden
-                  />
-                )}
-                <LightboxVideo src={props.src} sources={sources} canPlay={canPlay} />
-              </>
-            ) : (
-              <img
-                src={props.src}
-                alt={alt}
-                className="max-h-[85dvh] w-auto max-w-[90vw] object-contain cursor-zoom-out"
-                style={mediaTransitionStyle(VT_NAME)}
-                draggable={false}
-              />
-            )}
-          </div>
-        </div>
-      </div>
-    ) : null;
+  if (detached) return null;
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={openLightbox}
-        className={`block cursor-zoom-in p-0 border-0 bg-transparent text-left ${className}`}
-        aria-label={`View ${alt} fullscreen`}
+    <Lightbox.Root
+      itemIds={ITEM_IDS}
+      onOpenChangeComplete={isVideo ? (open) => {
+        const video = videoRef.current;
+        if (!open || !video) return;
+        video.muted = false;
+        void video.play().catch(() => {
+          if (!video.isConnected || video.muted) return;
+          video.muted = true;
+          void video.play().catch(() => {});
+        });
+      } : undefined}
+      onBeforeClose={isVideo ? () => stopVideo(videoRef.current) : undefined}
+    >
+      <Lightbox.Trigger
+        ref={triggerRef}
+        itemId={ITEM_ID}
+        className={`expandable-media-trigger block cursor-zoom-in border-0 bg-transparent p-0 text-left ${className}`}
+        aria-label={`View ${label} fullscreen`}
       >
-        {isVideo ? (
-          <span
-            className={`relative block overflow-hidden rounded-lg ${thumbnailClassName}`}
-          >
-            {autoPlayThumbnail ? (
-              <ThumbnailVideo
-                src={props.src}
-                sources={sources}
-                poster={posterSrc}
-                className="absolute inset-0 size-full object-cover"
-                style={thumbnailVtStyle}
-                paused={open}
-              />
-            ) : posterSrc ? (
-              <img
-                src={posterSrc}
-                alt={alt}
-                className="w-full rounded-lg"
-                style={thumbnailVtStyle}
-                draggable={false}
-              />
+        {({ imageRef, morphRef, open }) => isVideo ? (
+          <span ref={morphRef} className={`relative block overflow-hidden rounded-lg ${thumbnailClassName}`}>
+            {videoProps?.autoPlayThumbnail ? (
+              <ThumbnailVideo src={src} sources={videoProps.sources} poster={videoProps.poster} paused={open} />
+            ) : videoProps?.poster ? (
+              <img ref={imageRef} src={videoProps.poster} alt="" className="w-full rounded-lg" draggable={false} />
             ) : (
-              <video
-                src={props.src}
-                className="w-full rounded-lg"
-                style={thumbnailVtStyle}
-                playsInline
-                muted
-                preload="metadata"
-                tabIndex={-1}
-                aria-hidden
-              />
+              <video className="w-full rounded-lg" playsInline muted preload="metadata" tabIndex={-1} aria-hidden>
+                <VideoSources src={src} sources={videoProps?.sources} />
+              </video>
             )}
           </span>
         ) : (
           <img
-            loading={props.loading}
-            src={props.src}
-            alt={alt}
+            ref={(image) => {
+              imageRef(image);
+              morphRef(image);
+            }}
+            loading={imageProps?.loading}
+            src={src}
+            alt={props.alt}
             className={thumbnailClassName}
-            width={props.width}
-            height={props.height}
-            fetchPriority={props.fetchPriority}
-            style={thumbnailVtStyle}
+            width={imageProps?.width}
+            height={imageProps?.height}
+            fetchPriority={imageProps?.fetchPriority}
             draggable={false}
           />
         )}
-      </button>
-      {portalReady ? createPortal(lightbox, document.body) : null}
-    </>
+      </Lightbox.Trigger>
+      <Lightbox.Portal>
+        <Lightbox.Backdrop className="fixed inset-0 z-50 bg-black/75" />
+        <Lightbox.Content
+          aria-label={label}
+          className="expandable-media-viewer fixed inset-0 z-50 grid cursor-zoom-out place-items-center outline-none"
+          pullToClose={false}
+        >
+          <Lightbox.Item index={0} itemId={ITEM_ID} aria-label={label} style={{ width: "auto", height: "auto" }}>
+            {({ imageRef, morphRef }) => isVideo ? (
+              <video
+                ref={(video) => {
+                  videoRef.current = video;
+                  morphRef(video);
+                }}
+                className={expandedClassName}
+                aria-label={label}
+                poster={videoProps?.poster}
+                playsInline
+                loop
+                muted
+              >
+                <VideoSources src={src} sources={videoProps?.sources} />
+              </video>
+            ) : (
+              <img ref={imageRef} src={src} alt={props.alt} className={expandedClassName} draggable={false} />
+            )}
+          </Lightbox.Item>
+        </Lightbox.Content>
+      </Lightbox.Portal>
+    </Lightbox.Root>
   );
 }
