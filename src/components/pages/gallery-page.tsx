@@ -67,6 +67,9 @@ const GALLERY_EXPAND_VT_HTML_CLASS = "gallery-expand-vt";
 const STORY_VIDEO_WIDTH = 720;
 const STORY_VIDEO_HEIGHT = 1280;
 
+/** Slides skipped past faster than this never start a video download. */
+const VIDEO_ATTACH_DELAY_MS = 150;
+
 const PREVIEW_SLOTS = [
     {
         position:
@@ -323,21 +326,50 @@ function isNotAllowed(error: unknown): boolean {
     return error instanceof DOMException && error.name === "NotAllowedError";
 }
 
+function VideoFrame({ item, children }: { item: ViewerItem; children: React.ReactNode }) {
+    return (
+        <div className="relative h-full w-full [container-type:size]">
+            <Lightbox.Media
+                width={STORY_VIDEO_WIDTH}
+                height={STORY_VIDEO_HEIGHT}
+                className="relative m-auto bg-black bg-cover bg-center"
+                style={{ backgroundImage: `url("${item.poster}")` }}
+            >
+                {children}
+            </Lightbox.Media>
+        </div>
+    );
+}
+
+/** Neighbouring video slides and peeks: poster only, no media element to fetch or play. */
+function ViewerPoster({ item }: { item: ViewerItem }) {
+    return (
+        <VideoFrame item={item}>
+            <img
+                src={item.poster}
+                alt={item.media.alt}
+                className="object-cover"
+                decoding="async"
+                draggable={false}
+            />
+        </VideoFrame>
+    );
+}
+
 /**
- * Plays only while its slide is active and the open motion has settled, so
- * sound never starts ahead of the visible viewer. Falls back to muted
- * playback (then to a play button) when the browser blocks autoplay.
+ * Mounted only for the active slide. Plays once the open motion has settled,
+ * so sound never starts ahead of the visible viewer, and releases its
+ * download on unmount. Falls back to muted playback (then to a play button)
+ * when the browser blocks autoplay.
  */
 function ViewerVideo({
     item,
-    active,
     playbackReady,
     sound,
     onSoundBlocked,
     onSoundEnabled,
 }: {
     item: ViewerItem;
-    active: boolean;
     playbackReady: boolean;
     sound: boolean;
     onSoundBlocked: () => void;
@@ -347,7 +379,8 @@ function ViewerVideo({
     const ref = React.useRef<HTMLVideoElement>(null);
     const [pulling, setPulling] = React.useState(false);
     const [playBlocked, setPlayBlocked] = React.useState(false);
-    const shouldPlay = open && playbackReady && active && !pulling;
+    const [attached, setAttached] = React.useState(false);
+    const shouldPlay = open && playbackReady && attached && !pulling;
 
     React.useEffect(() => {
         const content = dialogElementRef.current;
@@ -364,6 +397,22 @@ function ViewerVideo({
         });
         return () => observer.disconnect();
     }, [dialogElementRef]);
+
+    React.useEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        const timer = window.setTimeout(() => {
+            el.src = item.media.src;
+            setAttached(true);
+        }, VIDEO_ATTACH_DELAY_MS);
+        return () => {
+            window.clearTimeout(timer);
+            if (!el.hasAttribute("src")) return;
+            el.pause();
+            el.removeAttribute("src");
+            el.load();
+        };
+    }, [item.media.src]);
 
     React.useEffect(() => {
         const el = ref.current;
@@ -395,12 +444,6 @@ function ViewerVideo({
         };
     }, [shouldPlay, sound, onSoundBlocked]);
 
-    React.useEffect(() => {
-        if (active) return;
-        const el = ref.current;
-        if (el && el.currentTime > 0) el.currentTime = 0;
-    }, [active]);
-
     const playFromGesture = (withSound: boolean) => {
         const el = ref.current;
         if (!el) return;
@@ -412,53 +455,83 @@ function ViewerVideo({
     const showSoundButton = shouldPlay && !sound && !playBlocked;
 
     return (
-        <div className="relative h-full w-full [container-type:size]">
-            <Lightbox.Media
-                width={STORY_VIDEO_WIDTH}
-                height={STORY_VIDEO_HEIGHT}
-                className="relative m-auto bg-black bg-cover bg-center"
-                style={{ backgroundImage: `url("${item.poster}")` }}
-            >
-                <video
-                    ref={ref}
-                    src={item.media.src}
-                    poster={item.poster}
-                    aria-label={item.media.alt}
-                    className="object-cover"
-                    playsInline
-                    loop
-                    muted
-                    preload={active ? "auto" : "none"}
-                    onClick={(e) => {
-                        const el = e.currentTarget;
-                        if (el.paused) playFromGesture(sound);
-                        else el.pause();
-                    }}
-                />
-                {playBlocked && active ? (
-                    <button
-                        type="button"
-                        onClick={() => playFromGesture(true)}
-                        className="absolute left-1/2 top-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm outline-none focus-visible:ring-2 focus-visible:ring-white"
-                        aria-label="Play video"
-                    >
-                        <IconPlayFill className="size-5" fill="currentColor" aria-hidden />
-                    </button>
-                ) : null}
-                {showSoundButton ? (
-                    <button
-                        type="button"
-                        onClick={() => playFromGesture(true)}
-                        className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-[13px] text-white backdrop-blur-sm outline-none focus-visible:ring-2 focus-visible:ring-white"
-                    >
-                        <IconSpeakerSlashFill className="size-3.5" fill="currentColor" aria-hidden />
-                        Tap for sound
-                    </button>
-                ) : null}
-            </Lightbox.Media>
-        </div>
+        <VideoFrame item={item}>
+            <video
+                ref={ref}
+                poster={item.poster}
+                aria-label={item.media.alt}
+                className="object-cover"
+                playsInline
+                loop
+                muted
+                preload="auto"
+                onClick={(e) => {
+                    const el = e.currentTarget;
+                    if (el.paused) playFromGesture(sound);
+                    else el.pause();
+                }}
+            />
+            {playBlocked ? (
+                <button
+                    type="button"
+                    onClick={() => playFromGesture(true)}
+                    className="absolute left-1/2 top-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    aria-label="Play video"
+                >
+                    <IconPlayFill className="size-5" fill="currentColor" aria-hidden />
+                </button>
+            ) : null}
+            {showSoundButton ? (
+                <button
+                    type="button"
+                    onClick={() => playFromGesture(true)}
+                    className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-[13px] text-white backdrop-blur-sm outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                    <IconSpeakerSlashFill className="size-3.5" fill="currentColor" aria-hidden />
+                    Tap for sound
+                </button>
+            ) : null}
+        </VideoFrame>
     );
 }
+
+/** Scroll-linked filmstrip docked in the slides scroller, so swipes over it move the rail. */
+const ViewerFilmstrip = React.memo(function ViewerFilmstrip({
+    items,
+    label,
+}: {
+    items: ViewerItem[];
+    label: string;
+}) {
+    return (
+        <div className="gallery-viewer-strip-dock">
+            <Lightbox.ThumbnailStrip className="gallery-viewer-strip">
+                <Lightbox.ThumbnailStripTrack
+                    aria-label={`${label} thumbnails`}
+                    className="gallery-viewer-strip-track"
+                >
+                    {items.map((item, index) => (
+                        <Lightbox.Thumbnail
+                            key={item.id}
+                            index={index}
+                            aria-label={`${isVideoMedia(item.media) ? "Video" : "Photo"} ${index + 1} of ${items.length}`}
+                            className="gallery-viewer-thumb"
+                        >
+                            <img
+                                src={item.poster}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                draggable={false}
+                            />
+                        </Lightbox.Thumbnail>
+                    ))}
+                </Lightbox.ThumbnailStripTrack>
+                <span aria-hidden className="gallery-viewer-strip-ring" />
+            </Lightbox.ThumbnailStrip>
+        </div>
+    );
+});
 
 function ViewerSlides({
     items,
@@ -475,43 +548,49 @@ function ViewerSlides({
     onSoundBlocked: () => void;
     onSoundEnabled: () => void;
 }) {
-    const { setOpen } = useLightboxContext();
+    const { setOpen, navigate } = useLightboxContext();
+    const rail = items.length > 1;
 
     return (
         <Lightbox.Slides
             aria-label={label}
             aria-roledescription="carousel"
+            preload={2}
             className="gallery-viewer-slides h-full w-full"
             onClick={(e) => {
                 const target = e.target as Element;
-                if (!target.closest("[data-ramka-media], button")) {
-                    setOpen(false);
+                if (target.closest("button, [data-ramka-thumbnail-strip]")) return;
+                if (target.closest("[data-ramka-media]")) return;
+                const peek = target
+                    .closest("[data-ramka-slide]")
+                    ?.querySelector<HTMLElement>("[data-ramka-item]:not([data-active])");
+                const peekMedia = peek?.querySelector("[data-ramka-media]")?.getBoundingClientRect();
+                if (
+                    peek &&
+                    peekMedia &&
+                    e.clientX >= peekMedia.left &&
+                    e.clientX <= peekMedia.right &&
+                    e.clientY >= peekMedia.top &&
+                    e.clientY <= peekMedia.bottom
+                ) {
+                    navigate(Number(peek.dataset.index), "button");
+                    return;
                 }
+                setOpen(false);
             }}
         >
+            {rail ? <ViewerFilmstrip items={items} label={label} /> : null}
             {items.map((item, index) => (
-                <Lightbox.Slide
-                    key={item.id}
-                    className="h-full min-w-full flex-[0_0_100%] px-[5vw] py-[7.5dvh]"
-                >
+                <Lightbox.Slide key={item.id} className="gallery-viewer-slide">
                     <Lightbox.Item
                         index={index}
                         itemId={item.id}
                         aria-roledescription="slide"
-                        aria-label={`${index + 1} of ${items.length}`}
-                        className="h-full w-full"
+                        aria-label={rail ? undefined : `${index + 1} of ${items.length}`}
+                        className="gallery-viewer-item h-full w-full"
                     >
                         {({ active }) =>
-                            isVideoMedia(item.media) ? (
-                                <ViewerVideo
-                                    item={item}
-                                    active={active}
-                                    playbackReady={playbackReady}
-                                    sound={sound}
-                                    onSoundBlocked={onSoundBlocked}
-                                    onSoundEnabled={onSoundEnabled}
-                                />
-                            ) : (
+                            !isVideoMedia(item.media) ? (
                                 <Lightbox.Zoom>
                                     <Lightbox.Media className="m-auto">
                                         <img
@@ -522,6 +601,16 @@ function ViewerSlides({
                                         />
                                     </Lightbox.Media>
                                 </Lightbox.Zoom>
+                            ) : active ? (
+                                <ViewerVideo
+                                    item={item}
+                                    playbackReady={playbackReady}
+                                    sound={sound}
+                                    onSoundBlocked={onSoundBlocked}
+                                    onSoundEnabled={onSoundEnabled}
+                                />
+                            ) : (
+                                <ViewerPoster item={item} />
                             )
                         }
                     </Lightbox.Item>
@@ -607,6 +696,7 @@ export default function GalleryPage({ highlights = [] }: GalleryPageProps) {
     return (
         <Lightbox.Root
             handle={viewer}
+            loop={viewerItems.length > 1}
             scrollTriggerIntoView={[
                 { type: "onChange", behavior: "instant" },
                 { type: "onOpenComplete", behavior: "instant" },
@@ -668,6 +758,7 @@ export default function GalleryPage({ highlights = [] }: GalleryPageProps) {
                 <Lightbox.Content
                     aria-label={viewerLabel}
                     className="gallery-viewer-content"
+                    data-rail={viewerItems.length > 1 ? "" : undefined}
                     onKeyDown={(e) => {
                         if (e.key !== " " && e.key !== "k") return;
                         if ((e.target as Element).closest("button")) return;
