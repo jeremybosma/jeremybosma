@@ -20,7 +20,7 @@ export function ProseContent({ html, className = "prose" }: ProseContentProps) {
 
     for (const img of container.querySelectorAll("img")) {
       const src = img.getAttribute("src");
-      if (!src) continue;
+      if (!src || img.closest("a")) continue;
 
       const mountPoint = document.createElement("span");
       mountPoint.className = "block";
@@ -42,7 +42,7 @@ export function ProseContent({ html, className = "prose" }: ProseContentProps) {
 
     for (const video of container.querySelectorAll("video")) {
       const src = video.getAttribute("src") ?? video.querySelector("source")?.getAttribute("src");
-      if (!src) continue;
+      if (!src || video.controls || video.querySelector("track") || video.closest("a")) continue;
 
       const mountPoint = document.createElement("span");
       mountPoint.className = "block my-4";
@@ -55,6 +55,10 @@ export function ProseContent({ html, className = "prose" }: ProseContentProps) {
           src={src}
           alt={video.getAttribute("aria-label") ?? video.getAttribute("title") ?? "Video"}
           poster={video.getAttribute("poster") ?? undefined}
+          sources={Array.from(video.querySelectorAll<HTMLSourceElement>("source[src]"), (source) => ({
+            src: source.getAttribute("src") ?? "",
+            type: source.type,
+          }))}
           className="w-full"
           thumbnailClassName={video.className || "rounded-lg"}
         />

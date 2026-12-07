@@ -430,9 +430,9 @@ html[data-pathname^="/site/"] .view-transition-content [data-sitex-island] {
     animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
   }
 
-  html:not(.gallery-lightbox-vt):not(.gallery-expand-vt) ::view-transition-group(*),
-  html:not(.gallery-lightbox-vt):not(.gallery-expand-vt) ::view-transition-old(*),
-  html:not(.gallery-lightbox-vt):not(.gallery-expand-vt) ::view-transition-new(*) {
+  html:not(.gallery-lightbox-vt):not(.gallery-expand-vt):not(:where([data-ramka-view-transition]:has(.expandable-media-viewer))) ::view-transition-group(*),
+  html:not(.gallery-lightbox-vt):not(.gallery-expand-vt):not(:where([data-ramka-view-transition]:has(.expandable-media-viewer))) ::view-transition-old(*),
+  html:not(.gallery-lightbox-vt):not(.gallery-expand-vt):not(:where([data-ramka-view-transition]:has(.expandable-media-viewer))) ::view-transition-new(*) {
     animation-duration: 0.4s;
     animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
   }
@@ -511,6 +511,12 @@ html[data-pathname^="/site/"] .view-transition-content [data-sitex-island] {
   }
   to {
     opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expandable-media-trigger [data-morph-target] {
+    transition: none;
   }
 }
 
