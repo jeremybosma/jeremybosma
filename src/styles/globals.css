@@ -1019,8 +1019,8 @@ body:has(.portfolio-dialog[open] .message-surface) .message-trigger {
 }
 
 .project-hover-card {
-  --width: min(340px, calc(100vw - 24px));
-  --left: clamp(12px, calc(var(--anchor-x) - var(--width) / 2), calc(100vw - var(--width) - 12px));
+  --width: min(340px, calc(var(--page-width) - 24px));
+  --left: clamp(12px, calc(var(--anchor-x) - var(--width) / 2), calc(var(--page-width) - var(--width) - 12px));
   position: fixed;
   inset: auto;
   left: var(--left);
@@ -1160,7 +1160,7 @@ body:has(.portfolio-dialog[open] .message-surface) .message-trigger {
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .project-hover-card:is([data-side="above"], [data-side="below"]) {
-    transform: translateX(clamp(calc(12px - var(--left)), var(--follow, 0px), calc(100vw - var(--width) - var(--left) - 12px)));
+    transform: translateX(clamp(calc(12px - var(--left)), var(--follow, 0px), calc(var(--page-width) - var(--width) - var(--left) - 12px)));
     transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }

@@ -56,7 +56,7 @@ export function StreamingPlatformDialog({
                 <div className="p-6">
                     <div className="flex gap-4 items-center mb-5">
                         {albumArt && (
-                            <img src={albumArt} alt="" width={56} height={56} className="rounded-lg object-cover" />
+                            <img src={albumArt} alt="" width={56} height={56} className="object-cover" />
                         )}
                         <div className="flex-1 min-w-0">
                             <h3 id={titleId} className="font-medium line-clamp-2">{trackTitle}</h3>

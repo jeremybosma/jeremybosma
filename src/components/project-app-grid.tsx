@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { positionHoverSlideHighlight } from "@/lib/hover-slide-list-dom";
 import { IconArrowUpRight, IconChevronLeft, IconChevronRight } from "@/lib/symbols-react";
 import type { ProjectApp } from "@/lib/project-apps";
 import { PATHNAME_SYNC_EVENT } from "@/lib/pathname-sync";
@@ -53,14 +54,16 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
   }, []);
 
   useLayoutEffect(() => {
-    if (!open || !card.current) return;
+    if (!open || !card.current || !trigger.current) return;
+    const button = trigger.current;
+    const grid = button.closest("ul");
+    if (!grid) return;
     const popup = card.current;
     popup.showPopover?.();
 
-    function placeCard(event?: Event) {
+    const placeCard = (event?: Event) => {
       if (event?.target instanceof Node && popup.contains(event.target)) return;
-      if (!trigger.current) return;
-      const anchor = trigger.current.getBoundingClientRect();
+      const anchor = button.getBoundingClientRect();
       if (!anchor.width || anchor.bottom <= 0 || anchor.top >= window.innerHeight) {
         onOpenChange(false);
         return;
@@ -69,7 +72,9 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
       const below = window.innerHeight - anchor.bottom - 24;
       const room = Math.max(above, below);
       const left = anchor.left - 24;
-      const right = window.innerWidth - anchor.right - 24;
+      const pageWidth = document.documentElement.clientWidth;
+      const right = pageWidth - anchor.right - 24;
+      popup.style.setProperty("--page-width", `${pageWidth}px`);
       const width = popup.offsetWidth;
       const beside = room < 240 && Math.max(left, right) >= width;
       popup.style.setProperty("--room", `${beside ? window.innerHeight - 24 : room}px`);
@@ -81,8 +86,8 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
         center = left > right ? anchor.left - 12 - width / 2 : anchor.right + 12 + width / 2;
         top = anchor.top + (anchor.height - height) / 2;
       } else {
-        const grid = trigger.current.closest("ul")!.getBoundingClientRect();
-        const upperRow = anchor.top - grid.top <= grid.bottom - anchor.bottom;
+        const gridRect = grid.getBoundingClientRect();
+        const upperRow = anchor.top - gridRect.top <= gridRect.bottom - anchor.bottom;
         const showAbove = below < height ? above > below : upperRow && above >= height;
         popup.dataset.side = showAbove ? "above" : "below";
         center = anchor.left + anchor.width / 2;
@@ -90,11 +95,16 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
       }
       popup.style.top = `${Math.max(12, Math.min(top, window.innerHeight - height - 12))}px`;
       popup.style.setProperty("--anchor-x", `${center}px`);
-    }
+    };
 
     placeCard();
-    const observer = new ResizeObserver(() => placeCard());
+    const observer = new ResizeObserver((entries) => {
+      if (entries.some(({ target }) => target === grid)) positionHoverSlideHighlight(grid, button);
+      placeCard();
+    });
     observer.observe(popup);
+    observer.observe(grid);
+    observer.observe(document.documentElement);
     window.addEventListener("resize", placeCard);
     window.addEventListener("scroll", placeCard, true);
     return () => {
