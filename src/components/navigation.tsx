@@ -5,7 +5,7 @@ import {
   IconHouseFill,
   IconPhotoStack,
   IconPhotoStackFill,
-  IconMusicNoteList,
+  IconAirpodsProLeft,
   IconXLogo,
   IconLine3Horizontal,
   IconXmark,
@@ -29,6 +29,29 @@ type NavItem = {
   iconActive?: React.ElementType;
 };
 
+function MusicIcon({ className }: { className: string }) {
+  return (
+    <svg
+      className={`${className} text-foreground`}
+      viewBox="0 0 18.73 25.68"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M13.76 6.14C12.76 3.08 9.45.8 5.87.83 2.92.86.83 2.83.83 5.91c0 3.18 2.2 5.7 5.02 6.91v10.7c0 .88.46 1.33 1.35 1.33h.53c.86 0 1.32-.45 1.32-1.33v-9.93" />
+      <path d="M13.31 15.08c2.45 0 4.59-2.1 4.59-4.72 0-2.34-1.64-4.22-4.14-4.22-2.77 0-5.14 2.45-5.14 5.14 0 2.31 1.9 3.8 4.69 3.8Z" />
+      <path d="m3.94 4.3 1.77 1.47m8.04 6.8 1.55-1.91" />
+    </svg>
+  );
+}
+
+function MusicIconActive({ className }: { className: string }) {
+  return <IconAirpodsProLeft className={className} aria-hidden="true" fill="currentColor" />;
+}
+
 const NAV_ITEMS: NavItem[] = [
   { label: "Home", href: "/", icon: IconHouse, iconActive: IconHouseFill },
   {
@@ -45,7 +68,7 @@ const NAV_ITEMS: NavItem[] = [
     icon: IconPhotoStack,
     iconActive: IconPhotoStackFill,
   },
-  { label: "Music", href: "/music", icon: IconMusicNoteList, iconActive: IconMusicNoteList },
+  { label: "Music", href: "/music", icon: MusicIcon, iconActive: MusicIconActive },
 ];
 
 const SOCIAL_ITEMS: NavItem[] = [

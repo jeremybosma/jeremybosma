@@ -35,13 +35,6 @@ export const PSFR = {
 };
 
 export const INDIVIDU_URL = "https://individu.ai/";
-export const INDIVIDU_PREVIEWS = previews("individu", {
-  alt: [
-    "Individu’s sample assistant workspace on the public landing page",
-    "Sample morning briefing and daily tasks",
-    "Individu example for creating an item from a sentence or photo",
-  ],
-});
 
 export const FULLDEV_PREVIEWS = previews("fulldev", {
   extension: "jpg",
@@ -60,7 +53,13 @@ export const AGENCY_APPS: ProjectApp[] = [
     image: "/projects/individu.png",
     link: INDIVIDU_URL,
     linkDomain: "individu.ai",
-    previews: INDIVIDU_PREVIEWS,
+    previews: previews("individu", {
+      alt: [
+        "Individu’s assistant workspace with a daily briefing, chat and tasks",
+        "An example voice message in Individu’s morning briefing",
+        "Individu’s mobile homepage and daily workspace preview",
+      ],
+    }),
   },
   {
     slug: "integrate",
@@ -107,7 +106,13 @@ export const AGENCY_APPS: ProjectApp[] = [
     description: "A referral marketplace that pays real cash for trusted introductions to talent, services, and customers",
     image: "/projects/viavia-mark.svg",
     link: "/site/viavia",
-    previews: previews("viavia"),
+    previews: previews("viavia", {
+      alt: [
+        "VIA VIA’s growth dashboard with options for hiring and introductions",
+        "VIA VIA analytics comparing revenue and referral bounties over six months",
+        "Opportunities and rewards in the VIA VIA mobile app",
+      ],
+    }),
   },
   {
     slug: "aiassure",
@@ -116,7 +121,11 @@ export const AGENCY_APPS: ProjectApp[] = [
     image: "/projects/aiassure-mark.png",
     link: "/site/aiassure",
     previews: previews("aiassure", {
-      alt: ["Sample figure traced to its source worksheet", "Reviewer sign-off and evidence history", "Sample engagement request list and source-linked findings"],
+      alt: [
+        "aiassure tracing a sample report figure to its source row",
+        "A sample engagement with seller requests, findings and supporting evidence",
+        "Quality of earnings, working capital and net debt figures in aiassure",
+      ],
     }),
   },
   {
@@ -136,7 +145,13 @@ export const AGENCY_APPS: ProjectApp[] = [
     description: "A new perspective on property: floor plans, interior concepts, and beautifully branded digital listings",
     image: "/projects/forma.png",
     link: "/site/forma",
-    previews: previews("forma"),
+    previews: previews("forma", {
+      alt: [
+        "Forma’s property showcase with a courtyard framed by red trees",
+        "The Stone House listing with a sunlit living room and red armchair",
+        "A 3D floor plan of the furnished living area and kitchen",
+      ],
+    }),
   },
   {
     slug: "gluiss",
@@ -155,7 +170,11 @@ export const AGENCY_APPS: ProjectApp[] = [
     backgroundColor: "#9b4432",
     link: "/site/revyocollect",
     previews: previews("revyocollect", {
-      alt: ["Revyo Collect’s landing page and sample invoice overview", "Sample receivables workspace and invoice statuses", "Example invoice follow-up and approval workflow"],
+      alt: [
+        "Revyo Collect’s overdue invoice overview",
+        "Aging report showing overdue balances by currency and customer",
+        "A schedule of three invoice reminders and a sample email preview",
+      ],
     }),
   },
   {
@@ -166,7 +185,11 @@ export const AGENCY_APPS: ProjectApp[] = [
     backgroundColor: "#3ee08f",
     link: "/site/yieldbuddy",
     previews: previews("yieldbuddy", {
-      alt: ["Yieldbuddy preview landing page for dividend income", "Sample dividend income plan in the Yieldbuddy preview", "Yieldbuddy preview’s ticker research examples"],
+      alt: [
+        "Yieldbuddy’s dividend income homepage with the Dividend core plan",
+        "Monte Carlo forecasts comparing two investment plans",
+        "The Treasury ladder workspace showing annual coupon income and maturity dates",
+      ],
     }),
   },
   {
@@ -177,7 +200,11 @@ export const AGENCY_APPS: ProjectApp[] = [
     backgroundColor: "#E75900",
     link: "/site/outfitsbio",
     previews: previews("outfitsbio", {
-      alt: ["Outfits.bio landing page introducing its wardrobe and styling tools", "Shoppable outfit tags in the public product preview", "Outfit picker and AI styling previews"],
+      alt: [
+        "Outfits.bio’s mobile outfit feed alongside a breakdown of the look",
+        "Clothing and price tags for an outfit in Outfits.bio",
+        "Product details for a Louis Vuitton varsity jacket",
+      ],
     }),
   },
 ];

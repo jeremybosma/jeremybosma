@@ -2,12 +2,12 @@ import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ExpandablePhoto } from "@/components/expandable-photo";
 import { HoverSlideItem, HoverSlideList } from "@/components/hover-slide-list";
+import { MessageButton } from "@/components/message-button";
 import { ProjectAppGrid } from "@/components/project-app-grid";
 import { AGENCY_APPS, FULLDEV_APPS, FULLDEV_PREVIEWS, PSFR, type ProjectScreenshot } from "@/lib/project-apps";
 import { useInstallHoverSlideLists } from "@/lib/hover-slide-list-dom";
 import { sectionProps } from "@/components/layouts/client-shell";
-import { CONTACT_EMAIL } from "@/lib/site";
-import { IconArrowUpRight, IconEnvelope } from "@/lib/symbols-react";
+import { IconArrowUpRight } from "@/lib/symbols-react";
 import { shouldSkipViewTransitionEntrance } from "@/lib/view-transition-entrance";
 
 const HOME_SHOWN_KEY = "portfolio-home-shown";
@@ -177,17 +177,7 @@ export default function HomePage() {
           I'm a software engineer with eye for design and micro-interactions and I aim to create memorable digital experiences.
         </p>
         <div className="flex flex-wrap gap-2 mt-4">
-          <a
-            href={`mailto:${CONTACT_EMAIL}`}
-            className="group inline-flex items-center gap-2 rounded-full border border-black bg-black px-3 py-2 text-sm font-medium text-white shadow-sm transition-all duration-150 hover:bg-black/85 dark:border-white dark:bg-white dark:text-black dark:hover:bg-white/90 active:scale-[0.98]"
-          >
-            <IconEnvelope className="w-4 h-4 fill-current" aria-hidden="true" />
-            Email
-            <IconArrowUpRight
-              className="w-3 h-3 fill-current transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-              aria-hidden="true"
-            />
-          </a>
+          <MessageButton />
         </div>
       </HomeSection>
 
