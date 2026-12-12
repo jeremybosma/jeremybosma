@@ -1,4 +1,4 @@
-import { INDIVIDU_PREVIEWS, INDIVIDU_URL, type ProjectScreenshot } from "@/lib/project-apps";
+import { INDIVIDU_URL, type ProjectScreenshot } from "@/lib/project-apps";
 
 export type SiteEmbed = {
   title: string;
@@ -20,7 +20,10 @@ export const SITE_EMBEDS = {
     description: "Let AI work in the apps you use everyday.",
     url: INDIVIDU_URL,
     allowEmbed: false,
-    preview: INDIVIDU_PREVIEWS[0],
+    preview: {
+      src: "/projects/previews/individu-workspace.webp",
+      alt: "Individu’s sample assistant workspace on the public landing page",
+    },
   },
   integrate: {
     title: "Integrate",

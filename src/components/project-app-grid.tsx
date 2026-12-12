@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { positionHoverSlideHighlight } from "@/lib/hover-slide-list-dom";
 import { IconArrowUpRight, IconChevronLeft, IconChevronRight } from "@/lib/symbols-react";
 import type { ProjectApp } from "@/lib/project-apps";
 import { PATHNAME_SYNC_EVENT } from "@/lib/pathname-sync";
@@ -8,7 +9,8 @@ export function ProjectAppGrid({ projects, label }: { projects: ProjectApp[]; la
   const [active, setActive] = useState<string | null>(null);
 
   return (
-    <ul className="project-app-grid" aria-label={label}>
+    <ul className="project-app-grid hover-slide-list" aria-label={label}>
+      <li className="hover-slide-highlight" aria-hidden="true" />
       {projects.filter((project) => !project.hidden).map((project) => (
         <li key={project.slug}>
           <ProjectAppIcon
@@ -33,7 +35,6 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
 
   function cancelClose() {
     if (closeTimer.current !== null) clearTimeout(closeTimer.current);
@@ -43,7 +44,7 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
   function scheduleClose() {
     cancelClose();
     closeTimer.current = setTimeout(() => {
-      if (trigger.current === document.activeElement || card.current?.contains(document.activeElement)) return;
+      if (trigger.current?.matches(":focus-visible") || card.current?.querySelector(":focus-visible")) return;
       onOpenChange(false);
     }, 180);
   }
@@ -53,32 +54,61 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
   }, []);
 
   useLayoutEffect(() => {
-    if (!open) {
-      setPosition(null);
-      return;
-    }
+    if (!open || !card.current || !trigger.current) return;
+    const button = trigger.current;
+    const grid = button.closest("ul");
+    if (!grid) return;
+    const popup = card.current;
+    popup.showPopover?.();
 
-    function placeCard(event?: Event) {
-      if (event?.target instanceof Node && card.current?.contains(event.target)) return;
-      if (!trigger.current || !card.current) return;
-      const anchor = trigger.current.getBoundingClientRect();
-      if (!anchor.width || !anchor.height) {
+    const placeCard = (event?: Event) => {
+      if (event?.target instanceof Node && popup.contains(event.target)) return;
+      const anchor = button.getBoundingClientRect();
+      if (!anchor.width || anchor.bottom <= 0 || anchor.top >= window.innerHeight) {
         onOpenChange(false);
         return;
       }
-      const popup = card.current.getBoundingClientRect();
-      const left = Math.max(12, Math.min(anchor.left + anchor.width / 2 - popup.width / 2, window.innerWidth - popup.width - 12));
-      const below = anchor.bottom + 12;
-      const top = below + popup.height <= window.innerHeight - 12
-        ? below
-        : Math.max(12, anchor.top - popup.height - 12);
-      setPosition({ left, top });
-    }
+      const above = anchor.top - 24;
+      const below = window.innerHeight - anchor.bottom - 24;
+      const room = Math.max(above, below);
+      const left = anchor.left - 24;
+      const pageWidth = document.documentElement.clientWidth;
+      const right = pageWidth - anchor.right - 24;
+      popup.style.setProperty("--page-width", `${pageWidth}px`);
+      const width = popup.offsetWidth;
+      const beside = room < 240 && Math.max(left, right) >= width;
+      popup.style.setProperty("--room", `${beside ? window.innerHeight - 24 : room}px`);
+      const height = popup.offsetHeight;
+      let top: number;
+      let center: number;
+      if (beside) {
+        popup.dataset.side = left > right ? "left" : "right";
+        center = left > right ? anchor.left - 12 - width / 2 : anchor.right + 12 + width / 2;
+        top = anchor.top + (anchor.height - height) / 2;
+      } else {
+        const gridRect = grid.getBoundingClientRect();
+        const upperRow = anchor.top - gridRect.top <= gridRect.bottom - anchor.bottom;
+        const showAbove = below < height ? above > below : upperRow && above >= height;
+        popup.dataset.side = showAbove ? "above" : "below";
+        center = anchor.left + anchor.width / 2;
+        top = showAbove ? anchor.top - height - 12 : anchor.bottom + 12;
+      }
+      popup.style.top = `${Math.max(12, Math.min(top, window.innerHeight - height - 12))}px`;
+      popup.style.setProperty("--anchor-x", `${center}px`);
+    };
 
     placeCard();
+    const observer = new ResizeObserver((entries) => {
+      if (entries.some(({ target }) => target === grid)) positionHoverSlideHighlight(grid, button);
+      placeCard();
+    });
+    observer.observe(popup);
+    observer.observe(grid);
+    observer.observe(document.documentElement);
     window.addEventListener("resize", placeCard);
     window.addEventListener("scroll", placeCard, true);
     return () => {
+      observer.disconnect();
       window.removeEventListener("resize", placeCard);
       window.removeEventListener("scroll", placeCard, true);
     };
@@ -96,7 +126,7 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
     function dismissOnEscape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       event.preventDefault();
-      trigger.current?.focus();
+      trigger.current?.focus({ preventScroll: true });
       onOpenChange(false);
     }
 
@@ -104,7 +134,7 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
       onOpenChange(false);
     }
 
-    document.addEventListener("pointerdown", dismissOutside);
+    if (!("showPopover" in HTMLElement.prototype)) document.addEventListener("pointerdown", dismissOutside);
     document.addEventListener("keydown", dismissOnEscape);
     window.addEventListener(PATHNAME_SYNC_EVENT, dismissOnNavigation);
     return () => {
@@ -117,32 +147,76 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
   function handleBlur(event: React.FocusEvent) {
     const next = event.relatedTarget;
     if (next instanceof Node && (trigger.current?.contains(next) || card.current?.contains(next))) return;
-    if (trigger.current?.matches(":hover") || card.current?.matches(":hover")) return;
+    if (!next && (trigger.current?.matches(":hover") || card.current?.matches(":hover"))) return;
     onOpenChange(false);
   }
+
+  const preview = open ? (
+    <div
+      ref={card}
+      popover="auto"
+      id={id}
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby={`${id}-name`}
+      aria-describedby={`${id}-description`}
+      className="project-hover-card"
+      onBeforeToggle={(event) => {
+        if (event.newState === "closed") onOpenChange(false);
+      }}
+      onPointerEnter={cancelClose}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse") scheduleClose();
+      }}
+      onFocusCapture={cancelClose}
+      onBlur={handleBlur}
+      onKeyDown={(event) => {
+        if (event.key !== "Tab") return;
+        const stops = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("a, button"));
+        const index = stops.indexOf(event.target as HTMLElement);
+        const next = event.shiftKey ? stops[index - 1] ?? trigger.current : stops[index + 1];
+        if (!next) return;
+        event.preventDefault();
+        next.focus({ preventScroll: true });
+      }}
+    >
+      <ProjectPreview project={project} id={id} onNavigate={() => onOpenChange(false)} />
+    </div>
+  ) : null;
 
   return (
     <>
       <button
         ref={trigger}
         type="button"
-        className="project-app-link"
+        className="project-app-link hover-slide-item"
         aria-label={`Preview ${project.name}`}
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls={open ? id : undefined}
-        onMouseEnter={() => { cancelClose(); onOpenChange(true); }}
-        onMouseLeave={scheduleClose}
+        onPointerEnter={(event) => {
+          if (event.pointerType !== "mouse") return;
+          cancelClose();
+          onOpenChange(true);
+        }}
+        onPointerMove={(event) => {
+          if (!card.current || event.pointerType !== "mouse") return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          card.current.style.setProperty("--follow", `${(event.clientX - rect.left - rect.width / 2) * 0.45}px`);
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType === "mouse") scheduleClose();
+        }}
         onFocus={(event) => {
           if (event.currentTarget.matches(":focus-visible")) { cancelClose(); onOpenChange(true); }
         }}
         onBlur={handleBlur}
         onKeyDown={(event) => {
-          if (event.key !== "ArrowDown") return;
+          if (event.key !== "ArrowDown" && !(open && event.key === "Tab" && !event.shiftKey)) return;
           event.preventDefault();
           cancelClose();
           onOpenChange(true);
-          requestAnimationFrame(() => card.current?.querySelector("a")?.focus());
+          requestAnimationFrame(() => card.current?.querySelector("a")?.focus({ preventScroll: true }));
         }}
         onClick={(event) => {
           cancelClose();
@@ -161,123 +235,77 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
           />
         </span>
       </button>
-      {open ? createPortal(
-        <div
-          ref={card}
-          id={id}
-          role="dialog"
-          aria-modal="false"
-          aria-labelledby={`${id}-name`}
-          aria-describedby={`${id}-description`}
-          className="project-hover-card"
-          style={{ left: position?.left ?? 0, top: position?.top ?? 0, visibility: position ? "visible" : "hidden" }}
-          onMouseEnter={cancelClose}
-          onMouseLeave={scheduleClose}
-          onFocusCapture={cancelClose}
-          onBlur={handleBlur}
-        >
-          <div className="project-hover-copy">
-            <a
-              href={project.link}
-              className="project-hover-title"
-              onClick={() => onOpenChange(false)}
-              {...(project.link.startsWith("https://") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-            >
-              <h3 id={`${id}-name`}>{project.name}</h3>
-              <IconArrowUpRight className="size-3" aria-hidden="true" />
-              {project.linkDomain ? <span className="text-sm font-normal text-muted-foreground">{project.linkDomain}</span> : null}
-              {project.link.startsWith("https://") ? <span className="sr-only">(opens in new tab)</span> : null}
-            </a>
-            <p id={`${id}-description`}>{project.description}</p>
-          </div>
-          <ProjectCarousel project={project} />
-        </div>,
-        document.body
-      ) : null}
+      {preview && !("showPopover" in HTMLElement.prototype) ? createPortal(preview, document.body) : preview}
     </>
   );
 }
 
-function ProjectCarousel({ project }: { project: ProjectApp }) {
+function ProjectPreview({ project, id, onNavigate }: {
+  project: ProjectApp;
+  id: string;
+  onNavigate: () => void;
+}) {
   const viewport = useRef<HTMLDivElement>(null);
-  const firstGroup = useRef<HTMLDivElement>(null);
-  const paused = useRef(false);
-  const resumeAt = useRef(0);
-
-  useEffect(() => {
-    const scroller = viewport.current;
-    const group = firstGroup.current;
-    if (!scroller || !group) return;
-    const preferences = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0;
-    let previous = 0;
-    let offset = scroller.scrollLeft;
-    const loopWidth = group.offsetWidth + 12;
-
-    function animate(time: number) {
-      if (scroller && !preferences.matches && !paused.current && time >= resumeAt.current && previous) {
-        offset = (offset + Math.min(time - previous, 50) * 0.025) % loopWidth;
-        scroller.scrollLeft = offset;
-      } else if (scroller) {
-        offset = scroller.scrollLeft;
-      }
-      previous = time;
-      frame = requestAnimationFrame(animate);
-    }
-
-    function updateMotionPreference() {
-      cancelAnimationFrame(frame);
-      previous = 0;
-      if (!preferences.matches) frame = requestAnimationFrame(animate);
-    }
-
-    updateMotionPreference();
-    preferences.addEventListener("change", updateMotionPreference);
-    return () => {
-      cancelAnimationFrame(frame);
-      preferences.removeEventListener("change", updateMotionPreference);
-    };
-  }, []);
+  const external = project.link.startsWith("https://");
 
   function scroll(direction: number) {
-    resumeAt.current = performance.now() + 3000;
-    viewport.current?.scrollBy({ left: direction * (project.portrait ? 116 : 244), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    const strip = viewport.current;
+    if (!strip) return;
+    const index = Math.round(strip.scrollLeft / strip.clientWidth);
+    const count = project.previews.length;
+    strip.scrollTo({
+      left: ((index + direction + count) % count) * strip.clientWidth,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
   }
 
   return (
-    <div className="project-carousel" role="region" aria-label={`${project.name} previews`}>
+    <div
+      className="project-hover-panel"
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        scroll(event.key === "ArrowLeft" ? -1 : 1);
+      }}
+    >
       <div
         ref={viewport}
         className="project-carousel-viewport"
-        tabIndex={0}
-        aria-label="Scroll project previews"
-        onPointerEnter={() => { paused.current = true; }}
-        onPointerLeave={() => { paused.current = false; }}
-        onFocus={() => { paused.current = true; }}
-        onBlur={() => { paused.current = false; }}
-        onTouchStart={() => { resumeAt.current = performance.now() + 5000; }}
+        role="region"
+        aria-label={`${project.name} previews`}
+        tabIndex={-1}
       >
-        <div className="project-carousel-track">
-          {(project.portrait ? [0, 1, 2] : [0, 1]).map((copy) => (
-            <div key={copy} ref={copy === 0 ? firstGroup : undefined} className="project-carousel-group" aria-hidden={copy > 0 ? true : undefined}>
-              {project.previews.map(({ src, alt }, index) => (
-                <img
-                  key={src}
-                  src={src}
-                  alt={copy === 0 ? (alt ?? `${project.name} preview ${index + 1}`) : ""}
-                  className={`project-preview-shot${project.portrait ? " project-preview-shot--portrait" : ""}`}
-                  width={project.portrait ? 104 : 232}
-                  height={144}
-                  draggable={false}
-                />
-              ))}
-            </div>
-          ))}
-        </div>
+        {project.previews.map(({ src, alt }, index) => (
+          <img
+            key={src}
+            src={src}
+            alt={alt ?? `${project.name} preview ${index + 1}`}
+            className="project-preview-shot"
+            width={320}
+            height={200}
+            draggable={false}
+          />
+        ))}
       </div>
-      <div className="project-carousel-controls">
-        <button type="button" onClick={() => scroll(-1)} aria-label="Previous previews"><IconChevronLeft className="size-3" aria-hidden="true" /></button>
-        <button type="button" onClick={() => scroll(1)} aria-label="Next previews"><IconChevronRight className="size-3" aria-hidden="true" /></button>
+      <div className="project-hover-copy">
+        <div className="flex items-center justify-between gap-1">
+          <a
+            href={project.link}
+            className="project-hover-title"
+            onClick={onNavigate}
+            {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+          >
+            <h3 id={`${id}-name`}>{project.name}</h3>
+            <IconArrowUpRight className="size-3" aria-hidden="true" />
+            {project.linkDomain ? <span className="text-sm font-normal text-muted-foreground">{project.linkDomain}</span> : null}
+            {external ? <span className="sr-only">(opens in new tab)</span> : null}
+          </a>
+          <div className="project-carousel-controls">
+            <button type="button" onClick={() => scroll(-1)} aria-label="Previous preview"><IconChevronLeft className="size-3" aria-hidden="true" /></button>
+            <button type="button" onClick={() => scroll(1)} aria-label="Next preview"><IconChevronRight className="size-3" aria-hidden="true" /></button>
+          </div>
+        </div>
+        <p id={`${id}-description`}>{project.description}</p>
       </div>
     </div>
   );

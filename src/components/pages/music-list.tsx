@@ -211,7 +211,6 @@ export function MusicList({ music: initialMusic }: MusicListProps) {
   useInstallHoverSlideLists();
   const [music, setMusic] = useState(initialMusic);
   const [selectedTrack, setSelectedTrack] = useState<FetchedMusicData | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
   const dialogTriggerRef = useRef<HTMLElement | null>(null);
   const [expandedGroupKeys, setExpandedGroupKeys] = useState<ReadonlySet<string>>(
     () => new Set()
@@ -297,7 +296,6 @@ export function MusicList({ music: initialMusic }: MusicListProps) {
       } else {
         dialogTriggerRef.current = trigger;
         setSelectedTrack(track);
-        setDialogOpen(true);
       }
     },
     [openInPlatform]
@@ -311,9 +309,6 @@ export function MusicList({ music: initialMusic }: MusicListProps) {
     if (selectedTrack) {
       openInPlatform(selectedTrack, platform);
     }
-
-    setDialogOpen(false);
-    setSelectedTrack(null);
   };
 
   const toggleGroup = useCallback((key: string) => {
@@ -369,11 +364,7 @@ export function MusicList({ music: initialMusic }: MusicListProps) {
 
       {selectedTrack ? (
         <StreamingPlatformDialog
-          isOpen={dialogOpen}
-          onClose={() => {
-            setDialogOpen(false);
-            setSelectedTrack(null);
-          }}
+          onClosed={() => setSelectedTrack(null)}
           onSelect={handlePlatformSelect}
           returnFocusRef={dialogTriggerRef}
           trackTitle={selectedTrack.title}

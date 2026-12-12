@@ -26,6 +26,18 @@ function applyVars(list: HTMLElement, vars: HoverSlideVars) {
   }
 }
 
+export function positionHoverSlideHighlight(list: HTMLElement, item: HTMLElement) {
+  const listRect = list.getBoundingClientRect();
+  const itemRect = item.getBoundingClientRect();
+  applyVars(list, {
+    "--hover-slide-x": `${itemRect.left - listRect.left + list.scrollLeft}px`,
+    "--hover-slide-y": `${itemRect.top - listRect.top + list.scrollTop}px`,
+    "--hover-slide-w": `${itemRect.width}px`,
+    "--hover-slide-h": `${itemRect.height}px`,
+    "--hover-slide-opacity": "1",
+  });
+}
+
 function bindHoverSlideList(list: HTMLElement) {
   if (boundLists.has(list)) return;
 
@@ -43,21 +55,13 @@ function bindHoverSlideList(list: HTMLElement) {
       return;
     }
 
-    const listRect = list.getBoundingClientRect();
-    const itemRect = element.getBoundingClientRect();
     const wasHidden = list.style.getPropertyValue("--hover-slide-opacity") !== "1";
 
     if (wasHidden) {
       list.classList.add("hover-slide-list--instant");
     }
 
-    applyVars(list, {
-      "--hover-slide-x": `${itemRect.left - listRect.left + list.scrollLeft}px`,
-      "--hover-slide-y": `${itemRect.top - listRect.top + list.scrollTop}px`,
-      "--hover-slide-w": `${itemRect.width}px`,
-      "--hover-slide-h": `${itemRect.height}px`,
-      "--hover-slide-opacity": "1",
-    });
+    positionHoverSlideHighlight(list, element);
 
     if (wasHidden) {
       requestAnimationFrame(() => {
