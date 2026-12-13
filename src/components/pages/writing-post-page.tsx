@@ -1,9 +1,9 @@
+import { DetailBackLink } from "@/components/detail-back-link";
 import { DraftBadge } from "@/components/draft-badge";
 import { ProseContent } from "@/components/prose-content";
 import type { Post } from "@/lib/blog-types";
 import type React from "react";
 import { writingTitleVtName } from "@/lib/page-view-transition";
-import { IconChevronLeft } from "@/lib/symbols-react";
 
 type WritingPostPageProps = {
   post: Post;
@@ -21,14 +21,8 @@ function formatDate(dateString: string): string {
 
 export default function WritingPostPage({ post }: WritingPostPageProps) {
   return (
-    <article className="page-panel-vt text-[17px] flex gap-4">
-      <a
-        href="/writing"
-        className="shrink-0 mt-0.5 flex size-9 items-center justify-center rounded-full border border-border bg-secondary/60 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground group"
-        aria-label="Back to Writing"
-      >
-        <IconChevronLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
-      </a>
+    <article className="page-panel-vt text-[17px] md:flex md:gap-4">
+      <DetailBackLink href="/writing" placement="article" />
 
       <div className="min-w-0 flex-1">
         <header className="mb-8">

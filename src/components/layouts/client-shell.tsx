@@ -41,6 +41,11 @@ type ClientShellProps = {
   pathname?: string;
 };
 
+function detailBackHref(pathname: string) {
+  if (/^\/writing\/[^/]+\/?$/.test(pathname)) return "/writing";
+  if (/^\/supply\/[^/]+\/?$/.test(pathname)) return "/supply";
+}
+
 /**
  * Page content inside view-transition slots is swapped imperatively after the
  * first load. Keep the initial React tree frozen so pathname sync re-renders
@@ -83,7 +88,7 @@ export default function ClientShell({ children, pathname: pathnameProp }: Client
         )}
       >
         <div className={cn("view-transition-chrome relative z-[2]", isEmbed && "px-6 pt-6 bg-background")}>
-          <Navigation pathname={pathnameProp} />
+          <Navigation pathname={pathnameProp} backHref={detailBackHref(pathname)} />
         </div>
         <main
           className={cn(
