@@ -1,5 +1,6 @@
 import React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { DetailBackLink, type DetailBackHref } from "@/components/detail-back-link";
 import {
   IconHouse,
   IconHouseFill,
@@ -147,9 +148,10 @@ function NavLink({
 
 type NavigationProps = {
   pathname?: string;
+  backHref?: DetailBackHref;
 };
 
-export default function Navigation({ pathname: pathnameProp }: NavigationProps) {
+export default function Navigation({ pathname: pathnameProp, backHref }: NavigationProps) {
   const pathname = usePathname(pathnameProp);
   const [isOpen, setIsOpen] = React.useState(false);
   const [animateToggle, setAnimateToggle] = React.useState(true);
@@ -178,13 +180,20 @@ export default function Navigation({ pathname: pathnameProp }: NavigationProps) 
         </div>
       </nav>
 
-      <div className="md:hidden" onKeyDown={(event) => {
+      <div className="flex flex-wrap items-center md:hidden" onKeyDown={(event) => {
         if (event.key !== "Escape" || !isOpen) return;
         event.preventDefault();
         setAnimateToggle(false);
         setIsOpen(false);
         toggleButton.current?.focus();
       }}>
+        {backHref ? (
+          <DetailBackLink
+            href={backHref}
+            placement="header"
+            onClick={() => setIsOpen(false)}
+          />
+        ) : null}
         <button
           ref={toggleButton}
           type="button"
@@ -213,7 +222,7 @@ export default function Navigation({ pathname: pathnameProp }: NavigationProps) 
               animate={{ opacity: 1, height: "auto", filter: "blur(0px)" }}
               exit={{ opacity: 0, height: 0, filter: animateMenu ? "blur(2px)" : "blur(0px)" }}
               transition={{ duration: animateMenu ? 0.2 : 0, ease: [0.23, 1, 0.32, 1] }}
-              className="overflow-hidden"
+              className="w-full overflow-hidden"
             >
               <div className="flex flex-col gap-1 pt-2 pl-2">
                 {NAV_ITEMS.map((item) => (
