@@ -192,7 +192,7 @@ export default function Navigation({ pathname: pathnameProp }: NavigationProps) 
             setAnimateToggle(event.detail > 0);
             setIsOpen((current) => !current);
           }}
-          className="nav-toggle-button flex items-center gap-2 rounded-lg py-2 text-base font-medium text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring dark:text-white"
+          className="nav-toggle-button ml-auto flex items-center gap-2 rounded-lg py-2 text-base font-medium text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring dark:text-white"
           data-animate={animateMenu}
           aria-expanded={isOpen}
           aria-controls={isOpen ? menuId : undefined}
