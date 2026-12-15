@@ -3,10 +3,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin, type ViteDevServer } from "vite-plus";
 
-loadDotenv();
 import tailwindcss from "@tailwindcss/vite";
 import { sitex } from "@fulldotdev/sitex/plugin";
 import react from "@vitejs/plugin-react";
+
+loadDotenv({ quiet: true });
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 

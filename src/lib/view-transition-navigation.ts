@@ -1,6 +1,5 @@
 import { scheduleHoverSlideLists } from "@/lib/hover-slide-list-dom";
 import { PATHNAME_SYNC_EVENT, syncPathnameAfterNavigation } from "@/lib/pathname-sync";
-import { markViewTransitionNavigation } from "@/lib/view-transition-entrance";
 import { flushSync } from "react-dom";
 
 const PAGE_VT_CLASS = "page-vt";
@@ -52,7 +51,7 @@ function applyNavigationUpdate(
   const title = doc.title;
   const pathname = new URL(url, window.location.href).pathname;
 
-  markViewTransitionNavigation();
+  document.documentElement.dataset.clientNavigated = "";
   swapViewTransitionContent(doc);
   document.title = title;
   document.documentElement.dataset.pathname = pathname;
@@ -87,18 +86,6 @@ function swapViewTransitionContent(doc: Document) {
     }
 
     current.innerHTML = next.innerHTML;
-    revealMotionSsrContent(current);
-  }
-}
-
-/** Motion SSR leaves opacity:0 inline; reveal so VT snapshots and pre-hydration paint aren't blank. */
-function revealMotionSsrContent(root: ParentNode) {
-  for (const el of root.querySelectorAll<HTMLElement>("[style]")) {
-    if (el.style.opacity === "0") {
-      // Preserve SSR style spelling; CSSOM assignment normalizes every property
-      // and makes otherwise matching React hydration markup appear different.
-      el.setAttribute("style", el.getAttribute("style")!.replace(/(^|;)opacity:\s*0(?=;|$)/, "$1opacity:1"));
-    }
   }
 }
 

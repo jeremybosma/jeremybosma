@@ -1,5 +1,4 @@
 import React from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { DetailBackLink, type DetailBackHref } from "@/components/detail-back-link";
 import {
   IconHouse,
@@ -184,12 +183,10 @@ type NavigationProps = {
 
 export default function Navigation({ pathname: pathnameProp, backHref }: NavigationProps) {
   const pathname = usePathname(pathnameProp);
-  const [isOpen, setIsOpen] = React.useState(false);
+  const [isOpen, setIsOpen] = React.useState<boolean>();
   const [animateToggle, setAnimateToggle] = React.useState(true);
-  const reduceMotion = useReducedMotion();
   const menuId = React.useId();
   const toggleButton = React.useRef<HTMLButtonElement>(null);
-  const animateMenu = animateToggle && !reduceMotion;
 
   return (
     <>
@@ -228,8 +225,8 @@ export default function Navigation({ pathname: pathnameProp, backHref }: Navigat
             setIsOpen((current) => !current);
           }}
           className="nav-toggle-button ml-auto flex items-center gap-2 rounded-lg py-2 text-base font-medium text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring dark:text-white"
-          data-animate={animateMenu}
-          aria-expanded={isOpen}
+          data-animate={animateToggle}
+          aria-expanded={!!isOpen}
           aria-controls={isOpen ? menuId : undefined}
           aria-label="Toggle navigation menu"
         >
@@ -240,16 +237,9 @@ export default function Navigation({ pathname: pathnameProp, backHref }: Navigat
           Menu
         </button>
 
-        <AnimatePresence>
-          {isOpen && (
-            <motion.div
-              id={menuId}
-              initial={{ opacity: 0, height: 0, filter: animateMenu ? "blur(2px)" : "blur(0px)" }}
-              animate={{ opacity: 1, height: "auto", filter: "blur(0px)" }}
-              exit={{ opacity: 0, height: 0, filter: animateMenu ? "blur(2px)" : "blur(0px)" }}
-              transition={{ duration: animateMenu ? 0.2 : 0, ease: [0.23, 1, 0.32, 1] }}
-              className="w-full overflow-hidden"
-            >
+        {isOpen !== undefined && (
+          <div id={menuId} className="nav-menu w-full" inert={!isOpen}>
+            <div className="overflow-hidden">
               <div className="flex flex-col gap-1 pt-2 pl-2">
                 {NAV_ITEMS.map((item) => (
                   <NavLink
@@ -268,9 +258,9 @@ export default function Navigation({ pathname: pathnameProp, backHref }: Navigat
                   />
                 ))}
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+          </div>
+        )}
       </div>
     </>
   );

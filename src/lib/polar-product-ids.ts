@@ -37,7 +37,3 @@ export function isPolarConfiguredForProduct(printifyProductId: string): boolean 
       loadPolarProductIds()[printifyProductId]
   );
 }
-
-export function isPolarProductCatalogConfigured(): boolean {
-  return Object.keys(loadPolarProductIds()).length > 0;
-}

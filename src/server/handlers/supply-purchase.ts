@@ -1,14 +1,12 @@
 import type { IncomingMessage } from "node:http";
+import { checkoutErrorMessage } from "../../lib/polar";
 import { isPolarConfiguredForProduct } from "../../lib/polar-product-ids";
 import { createSupplyCheckoutSession } from "../../lib/supply-polar";
 import {
   parseSupplyPurchaseRequest,
   validateSupplyPurchase,
 } from "../../lib/supply-purchase";
-import { getCachedProduct } from "../../lib/supply-products";
-import {
-  calculateOrderShipping,
-} from "../../lib/printify";
+import { calculateOrderShipping } from "../../lib/printify";
 
 async function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -68,26 +66,11 @@ export async function handleSupplyPurchase(
       );
     }
 
-    const product = getCachedProduct(validated.productId);
-    if (!product) {
-      return Response.json({ error: "Product not found" }, { status: 404 });
-    }
-
-    const variant = product.variants.find(
-      (item) => item.id === validated.variant.id
-    );
-
-    const { checkoutUrl } = await createSupplyCheckoutSession(
-      validated,
-      product.title,
-      variant?.title ?? "Selected variant",
-      validated.address.country
-    );
+    const { checkoutUrl } = await createSupplyCheckoutSession(validated);
 
     return Response.json({ checkoutUrl });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Failed to process purchase";
+    const message = checkoutErrorMessage(error, "Failed to process purchase");
     const status = message.includes("not found") ? 404 : 400;
     return Response.json({ error: message }, { status });
   }

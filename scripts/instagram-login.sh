@@ -24,5 +24,5 @@ echo "  3. Complete any security / 2FA prompts in the browser"
 echo ""
 read -r -p "Press Enter when done… " _
 
-pip3 install -q -r "$ROOT/scripts/requirements-instagram.txt" 2>/dev/null || true
+python3 -m pip install -q -r "$ROOT/scripts/requirements-instagram.txt" 2>/dev/null || true
 python3 "$ROOT/scripts/import-instagram-session.py" --browser "${BROWSER}" --username "${USERNAME}"

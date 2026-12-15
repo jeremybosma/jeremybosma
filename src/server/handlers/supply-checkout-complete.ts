@@ -1,4 +1,4 @@
-import type { IncomingMessage } from "node:http";
+import { checkoutErrorMessage } from "../../lib/polar";
 import { fulfillSupplyCheckoutSession } from "../../lib/supply-polar";
 
 export async function handleSupplyCheckoutComplete(
@@ -22,8 +22,7 @@ export async function handleSupplyCheckoutComplete(
       alreadyFulfilled: result.alreadyFulfilled,
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Failed to complete checkout";
+    const message = checkoutErrorMessage(error, "Failed to complete checkout");
     return Response.json({ error: message }, { status: 400 });
   }
 }

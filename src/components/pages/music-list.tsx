@@ -1,4 +1,3 @@
-import { motion } from "motion/react";
 import {
   Fragment,
   useCallback,
@@ -22,7 +21,6 @@ import {
 import { orderMusicByPlaylist } from "@/lib/music-playlist-order";
 import type { AppleMusicPlaylistTrack } from "@/lib/apple-music-playlist";
 import { StreamingPlatformDialog } from "@/components/streaming-platform-dialog";
-import { useSkipViewTransitionEntrance } from "@/lib/view-transition-entrance";
 
 interface MusicListProps {
   music: FetchedMusicData[];
@@ -31,6 +29,20 @@ interface MusicListProps {
 type Platform = "apple" | "spotify" | "youtube";
 
 const PREFERENCE_KEY = "preferred-music-platform";
+
+let pendingPlaylist: Promise<{ tracks?: AppleMusicPlaylistTrack[] }> | undefined;
+
+function fetchPlaylistOrder() {
+  pendingPlaylist ??= fetch("/api/music/playlist-order")
+    .then((response) => {
+      if (!response.ok) throw new Error(`Playlist sync failed (${response.status})`);
+      return response.json() as Promise<{ tracks?: AppleMusicPlaylistTrack[] }>;
+    })
+    .finally(() => {
+      pendingPlaylist = undefined;
+    });
+  return pendingPlaylist;
+}
 
 function trackTypeLabel(track: FetchedMusicData): string {
   if (track.unreleased) {
@@ -164,30 +176,20 @@ function AlbumGroupCard({
 function MusicGridItem({
   item,
   index,
-  skipEntrance,
   expandedGroupKeys,
   onTrackClick,
   onToggleGroup,
 }: {
   item: MusicListItem;
   index: number;
-  skipEntrance: boolean;
   expandedGroupKeys: ReadonlySet<string>;
   onTrackClick: (track: FetchedMusicData, trigger: HTMLElement) => void;
   onToggleGroup: (key: string) => void;
 }) {
-  const itemElement = useRef<HTMLDivElement>(null);
-
   return (
-    <motion.div
-      ref={itemElement}
-      initial={skipEntrance ? false : { opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: skipEntrance ? 0 : 0.3, delay: skipEntrance ? 0 : index * 0.03 }}
-      onAnimationComplete={() => {
-        // Commit before Motion releases its native animation and exposes SSR opacity:0.
-        if (itemElement.current) itemElement.current.style.opacity = "1";
-      }}
+    <div
+      data-entrance={index < 16 || undefined}
+      style={index < 16 ? { animationDelay: `${index * 30}ms` } : undefined}
     >
       {item.kind === "album-group" ? (
         <AlbumGroupCard
@@ -203,7 +205,7 @@ function MusicGridItem({
           onClick={onTrackClick}
         />
       )}
-    </motion.div>
+    </div>
   );
 }
 
@@ -215,22 +217,12 @@ export function MusicList({ music: initialMusic }: MusicListProps) {
   const [expandedGroupKeys, setExpandedGroupKeys] = useState<ReadonlySet<string>>(
     () => new Set()
   );
-  const skipEntrance = useSkipViewTransitionEntrance();
-
-  useEffect(() => {
-    setMusic(initialMusic);
-  }, [initialMusic]);
 
   useEffect(() => {
     let cancelled = false;
+    setMusic(initialMusic);
 
-    fetch("/api/music/playlist-order")
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`Playlist sync failed (${response.status})`);
-        }
-        return response.json() as Promise<{ tracks?: AppleMusicPlaylistTrack[] }>;
-      })
+    fetchPlaylistOrder()
       .then((data) => {
         if (cancelled || !data.tracks?.length) return;
         setMusic(orderMusicByPlaylist(initialMusic, data.tracks));
@@ -342,7 +334,6 @@ export function MusicList({ music: initialMusic }: MusicListProps) {
             <MusicGridItem
               item={item}
               index={index}
-              skipEntrance={skipEntrance}
               expandedGroupKeys={expandedGroupKeys}
               onTrackClick={handleTrackClick}
               onToggleGroup={toggleGroup}
