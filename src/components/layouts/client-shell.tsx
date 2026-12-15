@@ -9,33 +9,6 @@ import { isSiteEmbedPath } from "@/lib/site-embeds";
 import { installViewTransitionNavigation } from "@/lib/view-transition-navigation";
 import { cn } from "@/lib/utils";
 
-export const sectionProps = {
-  variants: {
-    hidden: { opacity: 0 },
-    visible: { opacity: 1 },
-  },
-  transition: {
-    duration: 0.3,
-  },
-  style: {
-    WebkitBackfaceVisibility: "hidden" as const,
-    WebkitTransform: "translate3d(0, 0, 0)",
-    backfaceVisibility: "hidden" as const,
-    transform: "translate3d(0, 0, 0)",
-    willChange: "opacity" as const,
-  },
-};
-
-export const VARIANTS_CONTAINER = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.15,
-    },
-  },
-};
-
 type ClientShellProps = {
   children: ReactNode;
   pathname?: string;

@@ -1,13 +1,11 @@
-import { CheckoutStatus } from "@polar-sh/sdk/models/components/checkoutstatus.js";
-import type { AddressInputCountryAlpha2Input } from "@polar-sh/sdk/models/components/addressinput.js";
-import type { PresentmentCurrency } from "@polar-sh/sdk/models/components/presentmentcurrency.js";
+import type { models } from "@polar-sh/sdk/2026-10";
 import {
   calculateOrderShipping,
   createOrder,
   getCurrencyConfig,
   type PrintifyShippingAddress,
 } from "@/lib/printify";
-import { getPolar, getSiteBaseUrl } from "@/lib/polar";
+import { getPolarCheckouts, getSiteBaseUrl } from "@/lib/polar";
 import { getPolarProductId } from "@/lib/polar-product-ids";
 import { getShippingCostForMethod } from "@/lib/supply-shipping";
 import type { ValidatedSupplyPurchase } from "@/lib/supply-purchase";
@@ -80,21 +78,10 @@ function metadataToAddress(metadata: SupplyCheckoutMetadata): PrintifyShippingAd
   };
 }
 
-function toCountryCode(country: string): AddressInputCountryAlpha2Input {
-  return country.trim().toUpperCase() as AddressInputCountryAlpha2Input;
-}
-
-function toPresentmentCurrency(currency: string): PresentmentCurrency {
-  return currency.trim().toLowerCase() as PresentmentCurrency;
-}
-
 export async function createSupplyCheckoutSession(
-  validated: ValidatedSupplyPurchase,
-  productTitle: string,
-  variantTitle: string,
-  countryCode?: string | null
+  validated: ValidatedSupplyPurchase
 ): Promise<{ checkoutUrl: string }> {
-  const polar = getPolar();
+  const checkouts = getPolarCheckouts();
   const supplyProductId = getPolarProductId(validated.productId);
 
   const shipping = await calculateOrderShipping(
@@ -110,7 +97,7 @@ export async function createSupplyCheckoutSession(
     throw new Error("Selected shipping method is unavailable");
   }
 
-  const currency = getCurrencyConfig(countryCode).currency.toLowerCase();
+  const currency = getCurrencyConfig(validated.address.country).currency.toLowerCase();
   const baseUrl = getSiteBaseUrl();
   const subtotal = validated.variant.price * validated.quantity;
   const shippingProductId = process.env.POLAR_SHIPPING_PRODUCT_ID?.trim();
@@ -120,9 +107,9 @@ export async function createSupplyCheckoutSession(
     : [supplyProductId];
 
   const fixedPrice = (amount: number) => ({
-    amountType: "fixed" as const,
-    priceAmount: amount,
-    priceCurrency: toPresentmentCurrency(currency),
+    amount_type: "fixed" as const,
+    price_amount: amount,
+    price_currency: currency as models.PresentmentCurrency,
   });
 
   const prices = shippingProductId
@@ -134,21 +121,21 @@ export async function createSupplyCheckoutSession(
         [supplyProductId]: [fixedPrice(subtotal + shippingCost)],
       };
 
-  const checkout = await polar.checkouts.create({
+  const checkout = await checkouts.create({
     products,
     prices,
-    customerEmail: validated.address.email,
-    customerName: `${validated.address.first_name} ${validated.address.last_name}`.trim(),
-    customerBillingAddress: {
-      country: toCountryCode(validated.address.country),
+    customer_email: validated.address.email,
+    customer_name: `${validated.address.first_name} ${validated.address.last_name}`.trim(),
+    customer_billing_address: {
+      country: validated.address.country.trim().toUpperCase() as models.CountryAlpha2Input,
       line1: validated.address.address1,
       line2: validated.address.address2,
       city: validated.address.city,
-      postalCode: validated.address.zip,
+      postal_code: validated.address.zip,
       state: validated.address.region || undefined,
     },
-    successUrl: `${baseUrl}/supply/${validated.productId}?checkout=success&checkout_id={CHECKOUT_ID}`,
-    returnUrl: `${baseUrl}/supply/${validated.productId}?checkout=cancelled`,
+    success_url: `${baseUrl}/supply/${validated.productId}?checkout=success&checkout_id={CHECKOUT_ID}`,
+    return_url: `${baseUrl}/supply/${validated.productId}?checkout=cancelled`,
     metadata: {
       product_id: validated.productId,
       variant_id: String(validated.variant.id),
@@ -218,10 +205,10 @@ async function fulfillSupplyFromMetadata(
 export async function fulfillSupplyCheckoutSession(
   checkoutId: string
 ): Promise<{ orderId: string; alreadyFulfilled: boolean }> {
-  const polar = getPolar();
-  const checkout = await polar.checkouts.get({ id: checkoutId });
+  const checkouts = getPolarCheckouts();
+  const checkout = await checkouts.get(checkoutId);
 
-  if (checkout.status !== CheckoutStatus.Succeeded) {
+  if (checkout.id !== checkoutId || checkout.status !== "succeeded") {
     throw new Error("Payment has not been completed");
   }
 
@@ -229,14 +216,8 @@ export async function fulfillSupplyCheckoutSession(
   const result = await fulfillSupplyFromMetadata(metadata, checkout.id);
 
   if (!result.alreadyFulfilled) {
-    await polar.checkouts.update({
-      id: checkout.id,
-      checkoutUpdate: {
-        metadata: {
-          ...checkout.metadata,
-          printify_order_id: result.orderId,
-        },
-      },
+    await checkouts.update(checkout.id, {
+      metadata: { ...checkout.metadata, printify_order_id: result.orderId },
     });
   }
 
@@ -244,7 +225,7 @@ export async function fulfillSupplyCheckoutSession(
 }
 
 export async function fulfillSupplyOrderPaid(
-  metadataInput: Record<string, unknown> | undefined,
+  metadataInput: models.MetadataOutputType,
   checkoutId: string | null
 ): Promise<{ orderId: string; alreadyFulfilled: boolean } | null> {
   const metadata = normalizeMetadata(metadataInput);
@@ -260,15 +241,8 @@ export async function fulfillSupplyOrderPaid(
   const result = await fulfillSupplyFromMetadata(metadata, externalId);
 
   if (!result.alreadyFulfilled && checkoutId) {
-    const polar = getPolar();
-    await polar.checkouts.update({
-      id: checkoutId,
-      checkoutUpdate: {
-        metadata: {
-          ...metadataInput,
-          printify_order_id: result.orderId,
-        },
-      },
+    await getPolarCheckouts().update(checkoutId, {
+      metadata: { ...metadataInput, printify_order_id: result.orderId },
     });
   }
 

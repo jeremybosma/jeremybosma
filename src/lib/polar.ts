@@ -1,33 +1,34 @@
-import { Polar, ServerProduction, ServerSandbox } from "@polar-sh/sdk";
+import { PolarError } from "@polar-sh/sdk";
+import { createPolarCore } from "@polar-sh/sdk/2026-10";
+import {
+  createCheckoutsService,
+  type Checkouts,
+} from "@polar-sh/sdk/2026-10/services/checkouts";
 import { SITE_URL } from "@/lib/site";
 
-let polarClient: Polar | null = null;
+let checkouts: Checkouts | undefined;
 
-export function getPolar(): Polar {
+export function getPolarCheckouts(): Checkouts {
   const accessToken = process.env.POLAR_ACCESS_TOKEN;
   if (!accessToken) {
     throw new Error("POLAR_ACCESS_TOKEN is not set");
   }
 
-  if (!polarClient) {
-    polarClient = new Polar({
+  if (!checkouts) {
+    const client = createPolarCore({
       accessToken,
-      server:
-        process.env.POLAR_SERVER === "sandbox"
-          ? ServerSandbox
-          : ServerProduction,
+      environment: process.env.POLAR_SERVER === "sandbox" ? "sandbox" : "production",
     });
+    checkouts = createCheckoutsService(client);
   }
 
-  return polarClient;
+  return checkouts;
 }
 
-import { isPolarProductCatalogConfigured } from "@/lib/polar-product-ids";
-
-export function isPolarConfigured(): boolean {
-  return Boolean(
-    process.env.POLAR_ACCESS_TOKEN && isPolarProductCatalogConfigured()
-  );
+export function checkoutErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && !(error instanceof PolarError)
+    ? error.message
+    : fallback;
 }
 
 export function getSiteBaseUrl(): string {

@@ -6,9 +6,6 @@ import {
     writeMusicAddDraft,
     type MusicAddFormData,
 } from "@/lib/music-add-draft";
-import { motion } from "motion/react";
-import { sectionProps } from "@/components/layouts/client-shell";
-import { useSkipViewTransitionEntrance } from "@/lib/view-transition-entrance";
 
 const emptyForm: MusicAddFormData = {
     title: "",
@@ -19,10 +16,6 @@ const emptyForm: MusicAddFormData = {
 };
 
 export default function MusicAddPage() {
-    const skipEntrance = useSkipViewTransitionEntrance();
-    const entranceTransition = (delay: number) => skipEntrance
-        ? { duration: 0 }
-        : { ...sectionProps.transition, delay };
     const [formData, setFormData] = useState(emptyForm);
 
     const [preview, setPreview] = useState<string | null>(null);
@@ -158,25 +151,14 @@ export default function MusicAddPage() {
 
     return (
         <>
-            <motion.section
-                {...sectionProps}
-                initial={skipEntrance ? false : "hidden"}
-                animate="visible"
-                transition={entranceTransition(0)}
-            >
+            <section data-entrance>
                 <h1>Add Music</h1>
                 <p className="text-black/60 dark:text-white/60">
                     Add new tracks to your music collection
                 </p>
-            </motion.section>
+            </section>
 
-            <motion.section
-                {...sectionProps}
-                initial={skipEntrance ? false : "hidden"}
-                animate="visible"
-                transition={entranceTransition(0.1)}
-                className="space-y-4"
-            >
+            <section data-entrance style={{ animationDelay: "100ms" }} className="space-y-4">
                 <div>
                     <label className="block text-sm text-black/60 dark:text-white/60 mb-1.5">
                         Title
@@ -310,15 +292,10 @@ export default function MusicAddPage() {
                 {addMessage ? (
                     <p className="text-sm text-green-700 dark:text-green-300">{addMessage}</p>
                 ) : null}
-            </motion.section>
+            </section>
 
             {preview && (
-                <motion.section
-                    {...sectionProps}
-                    initial={skipEntrance ? false : "hidden"}
-                    animate="visible"
-                    transition={entranceTransition(0.15)}
-                >
+                <section data-entrance style={{ animationDelay: "150ms" }}>
                     <h2>Preview</h2>
                     <div className="flex gap-4 items-center mt-2">
                         <img
@@ -337,16 +314,11 @@ export default function MusicAddPage() {
                             </p>
                         </div>
                     </div>
-                </motion.section>
+                </section>
             )}
 
             {addedCode ? (
-                <motion.section
-                    {...sectionProps}
-                    initial={skipEntrance ? false : "hidden"}
-                    animate="visible"
-                    transition={entranceTransition(0.2)}
-                >
+                <section data-entrance style={{ animationDelay: "200ms" }}>
                     <div className="flex justify-between items-center">
                         <h2>Added entry</h2>
                         <button
@@ -360,15 +332,10 @@ export default function MusicAddPage() {
                     <pre className="mt-2 p-4 bg-black/5 dark:bg-white/5 rounded-md overflow-x-auto text-sm">
                         <code>{addedCode}</code>
                     </pre>
-                </motion.section>
+                </section>
             ) : null}
 
-            <motion.section
-                {...sectionProps}
-                initial={skipEntrance ? false : "hidden"}
-                animate="visible"
-                transition={entranceTransition(0.25)}
-            >
+            <section data-entrance style={{ animationDelay: "250ms" }}>
                 <h2>How it works</h2>
                 <ul className="mt-2 space-y-1 text-black/60 dark:text-white/60">
                     <li>Fill in the song/album title and artist name</li>
@@ -376,7 +343,7 @@ export default function MusicAddPage() {
                     <li>Click "Add to music" to append it to <code className="bg-black/5 dark:bg-white/5 px-1 rounded">music-data.ts</code></li>
                     <li>Run <code className="bg-black/5 dark:bg-white/5 px-1 rounded">bun run sync:music</code> to download all covers to <code className="bg-black/5 dark:bg-white/5 px-1 rounded">public/music/covers/</code></li>
                 </ul>
-            </motion.section>
+            </section>
         </>
     );
 }

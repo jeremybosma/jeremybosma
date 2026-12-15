@@ -1,8 +1,6 @@
 import type { IncomingMessage } from "node:http";
-import {
-  validateEvent,
-  WebhookVerificationError,
-} from "@polar-sh/sdk/webhooks";
+import { webhooks } from "@polar-sh/sdk/2026-10";
+import { checkoutErrorMessage } from "../../lib/polar";
 import { fulfillSupplyOrderPaid } from "../../lib/supply-polar";
 
 async function readRawBody(req: IncomingMessage): Promise<Buffer> {
@@ -47,27 +45,33 @@ export async function handleSupplyPolarWebhook(
 
   try {
     const payload = await readRawBody(req);
-    const event = validateEvent(
+    const event = await webhooks.validateEvent(
       payload,
       headersToRecord(req.headers),
       webhookSecret
     );
 
     if (event.type === "order.paid") {
-      await fulfillSupplyOrderPaid(
-        event.data.metadata as Record<string, unknown>,
-        event.data.checkoutId
-      );
+      const { metadata, checkout_id, paid } = event.data;
+      if (
+        paid !== true ||
+        !metadata ||
+        typeof metadata !== "object" ||
+        Array.isArray(metadata) ||
+        (checkout_id !== null && typeof checkout_id !== "string")
+      ) {
+        return Response.json({ error: "Invalid paid order" }, { status: 400 });
+      }
+      await fulfillSupplyOrderPaid(metadata, checkout_id);
     }
 
     return new Response("", { status: 202 });
   } catch (error) {
-    if (error instanceof WebhookVerificationError) {
+    if (error instanceof webhooks.PolarWebhookVerificationError) {
       return new Response("", { status: 403 });
     }
 
-    const message =
-      error instanceof Error ? error.message : "Webhook processing failed";
+    const message = checkoutErrorMessage(error, "Webhook processing failed");
     return Response.json({ error: message }, { status: 400 });
   }
 }

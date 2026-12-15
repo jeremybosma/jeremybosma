@@ -1,17 +1,17 @@
 import React from "react";
-import SupplyCheckoutModal from "@/components/supply-checkout-modal";
 import { supplyTitleVtName } from "@/lib/page-view-transition";
+import { readCheckoutReturn, type CheckoutNotice } from "@/lib/supply-checkout-return";
 import { formatPrice } from "@/lib/printify";
 import { useUserCountry } from "@/lib/use-user-country";
 import type { ProductDetailData } from "@/lib/use-product-detail";
 import { useProductDetailStore } from "@/lib/use-product-detail";
+
+const SupplyCheckoutModal = React.lazy(() => import("@/components/supply-checkout-modal"));
+
 export default function ProductDetailPanel(props: ProductDetailData) {
   const userCountry = useUserCountry();
-  const [checkoutOpen, setCheckoutOpen] = React.useState(false);
-  const [checkoutNotice, setCheckoutNotice] = React.useState<{
-    type: "success" | "error" | "cancelled";
-    message: string;
-  } | null>(null);
+  const [checkoutOpen, setCheckoutOpen] = React.useState<boolean>();
+  const [checkoutNotice, setCheckoutNotice] = React.useState<CheckoutNotice | null>(null);
   const {
     data,
     selectedColor,
@@ -39,74 +39,10 @@ export default function ProductDetailPanel(props: ProductDetailData) {
   };
 
   React.useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const checkout = params.get("checkout");
-    const checkoutId =
-      params.get("checkout_id") ?? params.get("session_id");
-
-    if (!checkout) return;
-
-    if (checkout === "cancelled") {
-      setCheckoutNotice({
-        type: "cancelled",
-        message: "Payment was cancelled. You can try again when ready.",
-      });
-      params.delete("checkout");
-      params.delete("checkout_id");
-      params.delete("session_id");
-      const nextSearch = params.toString();
-      const nextUrl = `${window.location.pathname}${
-        nextSearch ? `?${nextSearch}` : ""
-      }`;
-      window.history.replaceState({}, "", nextUrl);
-      return;
-    }
-
-    if (checkout !== "success" || !checkoutId) return;
-
     let cancelled = false;
-
-    void (async () => {
-      try {
-        const response = await fetch(
-          `/api/supply/checkout-complete?checkout_id=${encodeURIComponent(checkoutId)}`
-        );
-        const data = (await response.json()) as {
-          error?: string;
-          orderId?: string;
-        };
-
-        if (!response.ok) {
-          throw new Error(data.error ?? "Failed to confirm payment");
-        }
-
-        if (cancelled) return;
-
-        setCheckoutNotice({
-          type: "success",
-          message: data.orderId
-            ? `Payment received. Your order is being prepared (Printify #${data.orderId}).`
-            : "Payment received. Your order is being prepared.",
-        });
-      } catch (error) {
-        if (cancelled) return;
-        setCheckoutNotice({
-          type: "error",
-          message:
-            error instanceof Error
-              ? error.message
-              : "Payment succeeded but order confirmation failed",
-        });
-      } finally {
-        params.delete("checkout");
-        params.delete("session_id");
-        const nextSearch = params.toString();
-        const nextUrl = `${window.location.pathname}${
-          nextSearch ? `?${nextSearch}` : ""
-        }`;
-        window.history.replaceState({}, "", nextUrl);
-      }
-    })();
+    void readCheckoutReturn()?.then((notice) => {
+      if (!cancelled) setCheckoutNotice(notice);
+    });
 
     return () => {
       cancelled = true;
@@ -228,15 +164,17 @@ export default function ProductDetailPanel(props: ProductDetailData) {
         </button>
       </div>
 
-      {selectedVariant ? (
-        <SupplyCheckoutModal
-          open={checkoutOpen}
-          onClose={() => setCheckoutOpen(false)}
-          productId={product.id}
-          productTitle={product.title}
-          variant={selectedVariant}
-          countryCode={userCountry}
-        />
+      {selectedVariant && checkoutOpen !== undefined ? (
+        <React.Suspense fallback={<p role="status">Loading checkout…</p>}>
+          <SupplyCheckoutModal
+            open={checkoutOpen}
+            onClose={() => setCheckoutOpen(false)}
+            productId={product.id}
+            productTitle={product.title}
+            variant={selectedVariant}
+            countryCode={userCountry}
+          />
+        </React.Suspense>
       ) : null}
     </>
   );

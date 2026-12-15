@@ -1,24 +1,20 @@
-import React, { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import React, { useEffect, useState } from "react";
 import { ExpandablePhoto } from "@/components/expandable-photo";
 import { HoverSlideItem, HoverSlideList } from "@/components/hover-slide-list";
 import { MessageButton } from "@/components/message-button";
 import { ProjectAppGrid } from "@/components/project-app-grid";
 import { AGENCY_APPS, FULLDEV_APPS, FULLDEV_PREVIEWS, PSFR, type ProjectScreenshot } from "@/lib/project-apps";
 import { useInstallHoverSlideLists } from "@/lib/hover-slide-list-dom";
-import { sectionProps } from "@/components/layouts/client-shell";
 import { IconArrowUpRight } from "@/lib/symbols-react";
-import { shouldSkipViewTransitionEntrance } from "@/lib/view-transition-entrance";
 
 const HOME_SHOWN_KEY = "portfolio-home-shown";
-const ENTRANCE_DURATION_MS =
-  (0.3 + sectionProps.transition.duration) * 1000;
+const ENTRANCE_DURATION_MS = 600;
 
 function shouldSkipHomeEntrance() {
   if (typeof window === "undefined") return false;
 
   // View-transition navigation already animates the page panel in.
-  if (shouldSkipViewTransitionEntrance()) return true;
+  if (document.documentElement.hasAttribute("data-client-navigated")) return true;
 
   const nav = performance.getEntriesByType("navigation")[0] as
     | PerformanceNavigationTiming
@@ -30,25 +26,13 @@ function shouldSkipHomeEntrance() {
 }
 
 function useSkipHomeEntrance(): boolean {
-  const [skipEntrance, setSkipEntrance] = useState(shouldSkipViewTransitionEntrance);
+  const [skipEntrance, setSkipEntrance] = useState(false);
 
   useEffect(() => {
     setSkipEntrance(shouldSkipHomeEntrance());
   }, []);
 
   return skipEntrance;
-}
-
-function homeSectionProps(delay: number) {
-  return {
-    ...sectionProps,
-    initial: "hidden" as const,
-    animate: "visible" as const,
-    transition: {
-      ...sectionProps.transition,
-      delay,
-    },
-  };
 }
 
 type HomeSectionProps = {
@@ -59,23 +43,14 @@ type HomeSectionProps = {
 };
 
 function HomeSection({ delay, skipEntrance, className, children }: HomeSectionProps) {
-  const section = useRef<HTMLElement>(null);
-
   return (
-    <motion.section
-      {...homeSectionProps(delay)}
-      ref={section}
-      initial={skipEntrance ? false : "hidden"}
-      transition={skipEntrance ? { duration: 0 } : { ...sectionProps.transition, delay }}
+    <section
       className={className}
-      onAnimationComplete={() => {
-        // Motion cancels its native animation before its next render writes the
-        // final opacity. Commit it now so the SSR opacity:0 cannot flash back.
-        if (section.current) section.current.style.opacity = "1";
-      }}
+      data-entrance={!skipEntrance || undefined}
+      style={{ animationDelay: `${delay}s` }}
     >
       {children}
-    </motion.section>
+    </section>
   );
 }
 
@@ -93,7 +68,7 @@ function projectPreviews(slug: string): ProjectScreenshot[] {
 
 export default function HomePage() {
   useInstallHoverSlideLists();
-  const [showMiddleName, setShowMiddleName] = useState(false);
+  const [showMiddleName, setShowMiddleName] = useState<boolean>();
   const skipEntrance = useSkipHomeEntrance();
 
   useEffect(() => {
@@ -131,40 +106,11 @@ export default function HomePage() {
           >
             <h1 className="inline leading-none">
               {"Jeremy "}
-              <span className="inline-block align-baseline">
-                <AnimatePresence initial={false}>
-                  {showMiddleName ? (
-                    <motion.span
-                      key="with-middle"
-                      initial={{ 
-                        x: -20, 
-                        opacity: 0,
-                        filter: "blur(8px)",
-                        width: 0
-                      }}
-                      animate={{ 
-                        x: 0, 
-                        opacity: 1,
-                        filter: "blur(0px)",
-                        width: "auto"
-                      }}
-                      exit={{ 
-                        x: -20, 
-                        opacity: 0,
-                        filter: "blur(8px)",
-                        width: 0
-                      }}
-                      transition={{ 
-                        duration: 0.4, 
-                        ease: [0.32, 0.72, 0, 1]
-                      }}
-                      className="inline-block whitespace-pre  align-baseline"
-                    >
-                      Benjamin{" "}
-                    </motion.span>
-                  ) : null}
-                </AnimatePresence>
-              </span>
+              {showMiddleName !== undefined && (
+                <span className="middle-name" aria-hidden={!showMiddleName}>
+                  <span className="min-w-0 whitespace-pre">Benjamin{" "}</span>
+                </span>
+              )}
               Bosma
             </h1>
           </button>
