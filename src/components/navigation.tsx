@@ -30,6 +30,35 @@ type NavItem = {
   iconActive?: React.ElementType;
 };
 
+function WritingIcon({ className }: { className: string }) {
+  return (
+    <svg
+      className={`${className} text-foreground`}
+      viewBox="0 0 21.5708 18.1761"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      opacity="0.85"
+    >
+      <path d="M1.8 16.4 2.5 14 14.65 1.85a1.2 1.2 0 0 1 1.7 1.7L4.2 15.7ZM13.15 3.35l1.7 1.7" />
+      <path d="M6.45 16.07h12.7" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+function WritingIconActive({ className }: { className: string }) {
+  return (
+    <IconPencilLine
+      className={`${className} text-black dark:text-white`}
+      aria-hidden="true"
+      fill="currentColor"
+    />
+  );
+}
+
 function MusicIcon({ className }: { className: string }) {
   return (
     <svg
@@ -62,7 +91,7 @@ const NAV_ITEMS: NavItem[] = [
     iconActive: IconBriefcaseFill,
   },
   { label: "Supply", href: "/supply", icon: IconTshirt, iconActive: IconTshirtFill },
-  { label: "Writing", href: "/writing", icon: IconPencilLine, iconActive: IconPencilLine },
+  { label: "Writing", href: "/writing", icon: WritingIcon, iconActive: WritingIconActive },
   {
     label: "Gallery",
     href: "/gallery",
@@ -92,13 +121,15 @@ const SOCIAL_ITEMS: NavItem[] = [
 
 function NavLink({
   item,
-  isActive,
+  pathname,
   onClick,
 }: {
   item: NavItem;
-  isActive: boolean;
+  pathname?: string;
   onClick?: () => void;
 }) {
+  const isActive = !item.external && pathname === item.href;
+  const isWritingPost = item.href === "/writing" && pathname?.startsWith("/writing/");
   const linkClasses = `flex items-center gap-3 py-2 text-base font-medium transition-all active:scale-98 duration-100  ${
     isActive
       ? "text-black dark:text-white"
@@ -109,7 +140,7 @@ function NavLink({
     <>
       {item.icon && (
         <span className="inline-flex">
-          {isActive && item.iconActive ? (
+          {(isActive || isWritingPost) && item.iconActive ? (
             <item.iconActive className="w-5 h-5" />
           ) : (
             <item.icon className="w-5 h-5" />
@@ -160,22 +191,17 @@ export default function Navigation({ pathname: pathnameProp, backHref }: Navigat
   const toggleButton = React.useRef<HTMLButtonElement>(null);
   const animateMenu = animateToggle && !reduceMotion;
 
-  const isActive = (item: NavItem) => {
-    if (item.external) return false;
-    return pathname === item.href;
-  };
-
   return (
     <>
       <nav className="hidden md:flex flex-col justify-between h-full">
         <div className="flex flex-col gap-1">
           {NAV_ITEMS.map((item) => (
-            <NavLink key={item.href} item={item} isActive={isActive(item)} />
+            <NavLink key={item.href} item={item} pathname={pathname} />
           ))}
         </div>
         <div className="flex flex-col gap-1">
           {SOCIAL_ITEMS.map((item) => (
-            <NavLink key={item.href} item={item} isActive={false} />
+            <NavLink key={item.href} item={item} />
           ))}
         </div>
       </nav>
@@ -229,7 +255,7 @@ export default function Navigation({ pathname: pathnameProp, backHref }: Navigat
                   <NavLink
                     key={item.href}
                     item={item}
-                    isActive={isActive(item)}
+                    pathname={pathname}
                     onClick={() => setIsOpen(false)}
                   />
                 ))}
@@ -238,7 +264,6 @@ export default function Navigation({ pathname: pathnameProp, backHref }: Navigat
                   <NavLink
                     key={item.href}
                     item={item}
-                    isActive={false}
                     onClick={() => setIsOpen(false)}
                   />
                 ))}
