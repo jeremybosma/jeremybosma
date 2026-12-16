@@ -124,8 +124,8 @@ export const AGENCY_APPS: ProjectApp[] = [
     previews: previews("recastery", {
       alt: [
         "Recastery tracing a sample report figure to its source row",
-        "A sample engagement with seller requests, findings and supporting evidence",
-        "Quality of earnings, working capital and net debt figures in Recastery",
+        "Recastery product overview showing seller requests, findings and source evidence",
+        "Recastery sample engagement showing QoE, working capital and net debt figures",
       ],
     }),
   },
@@ -177,7 +177,7 @@ export const AGENCY_APPS: ProjectApp[] = [
     previews: previews("revyocollect", {
       alt: [
         "Revyo Collect’s overdue invoice overview",
-        "Aging report showing overdue balances by currency and customer",
+        "Revyo Collect’s sample Aging report showing overdue balances in USD and CAD and a breakdown by customer account",
         "A schedule of three invoice reminders and a sample email preview",
       ],
     }),
