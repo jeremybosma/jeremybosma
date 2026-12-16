@@ -1171,8 +1171,32 @@ body:has(.portfolio-dialog[open] .message-surface) .message-trigger {
   flex: 0 0 100%;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  cursor: zoom-in;
   scroll-snap-align: start;
+}
+
+.project-preview-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.project-hover-card .project-preview-shot:focus-visible {
+  outline-offset: -2px;
+}
+
+.project-lightbox-host {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
 }
 
 .project-carousel-controls {

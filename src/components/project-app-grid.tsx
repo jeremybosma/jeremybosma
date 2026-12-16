@@ -1,4 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useLightboxContext } from "@ramka/react";
+import * as Lightbox from "@ramka/react/lightbox";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { positionHoverSlideHighlight } from "@/lib/hover-slide-list-dom";
 import { IconArrowUpRight, IconChevronLeft, IconChevronRight } from "@/lib/symbols-react";
@@ -35,6 +37,7 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const viewerSettling = useRef(false);
 
   function cancelClose() {
     if (closeTimer.current !== null) clearTimeout(closeTimer.current);
@@ -43,8 +46,10 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
 
   function scheduleClose() {
     cancelClose();
+    const viewing = () => viewerSettling.current || !!card.current?.querySelector("[data-ramka-portal]");
+    if (viewing()) return;
     closeTimer.current = setTimeout(() => {
-      if (trigger.current?.matches(":focus-visible") || card.current?.querySelector(":focus-visible")) return;
+      if (viewing() || trigger.current?.matches(":focus-visible") || card.current?.querySelector(":focus-visible")) return;
       onOpenChange(false);
     }, 180);
   }
@@ -52,6 +57,14 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
   useEffect(() => () => {
     if (closeTimer.current !== null) clearTimeout(closeTimer.current);
   }, []);
+
+  function settleAfterViewer() {
+    viewerSettling.current = true;
+    document.addEventListener("pointermove", (event) => {
+      viewerSettling.current = false;
+      if (event.pointerType === "mouse" && !trigger.current?.matches(":hover") && !card.current?.matches(":hover")) scheduleClose();
+    }, { once: true });
+  }
 
   useLayoutEffect(() => {
     if (!open || !card.current || !trigger.current) return;
@@ -124,7 +137,7 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
     }
 
     function dismissOnEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
       trigger.current?.focus({ preventScroll: true });
       onOpenChange(false);
@@ -146,6 +159,7 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
 
   function handleBlur(event: React.FocusEvent) {
     const next = event.relatedTarget;
+    if (event.target instanceof Element && event.target.closest("[data-ramka-portal]")) return;
     if (next instanceof Node && (trigger.current?.contains(next) || card.current?.contains(next))) return;
     if (!next && (trigger.current?.matches(":hover") || card.current?.matches(":hover"))) return;
     onOpenChange(false);
@@ -171,8 +185,8 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
       onFocusCapture={cancelClose}
       onBlur={handleBlur}
       onKeyDown={(event) => {
-        if (event.key !== "Tab") return;
-        const stops = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("a, button"));
+        if (event.key !== "Tab" || (event.target as Element).closest("[data-ramka-portal]")) return;
+        const stops = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("a, button:not([tabindex='-1'])"));
         const index = stops.indexOf(event.target as HTMLElement);
         const next = event.shiftKey ? stops[index - 1] ?? trigger.current : stops[index + 1];
         if (!next) return;
@@ -180,7 +194,7 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
         next.focus({ preventScroll: true });
       }}
     >
-      <ProjectPreview project={project} id={id} onNavigate={() => onOpenChange(false)} />
+      <ProjectPreview project={project} id={id} onNavigate={() => onOpenChange(false)} onViewerClose={settleAfterViewer} />
     </div>
   ) : null;
 
@@ -240,13 +254,28 @@ function ProjectAppIcon({ project, open, onOpenChange }: {
   );
 }
 
-function ProjectPreview({ project, id, onNavigate }: {
+const VIEWER_GEOMETRY = {
+  "--slide-size": "min(calc(100cqw - 2 * var(--viewer-inline)), calc((100cqh - var(--viewer-top) - var(--viewer-bottom)) * 1.6))",
+  "--slide-spacer": "calc((100cqw - var(--slide-size)) / 2 - var(--viewer-gap))",
+} as React.CSSProperties;
+
+function ProjectPreview({ project, id, onNavigate, onViewerClose }: {
   project: ProjectApp;
   id: string;
   onNavigate: () => void;
+  onViewerClose: () => void;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
+  const [current, setCurrent] = useState(0);
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
   const external = project.link.startsWith("https://");
+  const shots = project.previews.map(({ src, alt }, index) => ({ src, alt: alt ?? `${project.name} preview ${index + 1}` }));
+
+  const showHost = useCallback((node: HTMLDivElement | null) => {
+    if (!node || !host?.showPopover) return;
+    if (!host.matches(":popover-open")) host.showPopover();
+    return () => host.hidePopover();
+  }, [host]);
 
   function scroll(direction: number) {
     const strip = viewport.current;
@@ -260,53 +289,149 @@ function ProjectPreview({ project, id, onNavigate }: {
   }
 
   return (
-    <div
-      className="project-hover-panel"
-      onKeyDown={(event) => {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-        event.preventDefault();
-        scroll(event.key === "ArrowLeft" ? -1 : 1);
+    <Lightbox.Root
+      itemIds={shots.map(({ src }) => src)}
+      onOpenChange={(open) => {
+        if (!open) onViewerClose();
       }}
+      scrollTriggerIntoView={[
+        { type: "onChange", behavior: "instant", inline: "center" },
+        { type: "onOpenComplete", behavior: "instant", inline: "center" },
+      ]}
     >
       <div
-        ref={viewport}
-        className="project-carousel-viewport"
-        role="region"
-        aria-label={`${project.name} previews`}
-        tabIndex={-1}
+        className="project-hover-panel"
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          scroll(event.key === "ArrowLeft" ? -1 : 1);
+        }}
       >
-        {project.previews.map(({ src, alt }, index) => (
-          <img
-            key={src}
-            src={src}
-            alt={alt ?? `${project.name} preview ${index + 1}`}
-            className="project-preview-shot"
-            width={320}
-            height={200}
-            draggable={false}
-          />
-        ))}
-      </div>
-      <div className="project-hover-copy">
-        <div className="flex items-center justify-between gap-1">
-          <a
-            href={project.link}
-            className="project-hover-title"
-            onClick={onNavigate}
-            {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-          >
-            <h3 id={`${id}-name`}>{project.name}</h3>
-            <IconArrowUpRight className="size-3" aria-hidden="true" />
-            {project.linkDomain ? <span className="text-sm font-normal text-muted-foreground">{project.linkDomain}</span> : null}
-            {external ? <span className="sr-only">(opens in new tab)</span> : null}
-          </a>
-          <div className="project-carousel-controls">
-            <button type="button" onClick={() => scroll(-1)} aria-label="Previous preview"><IconChevronLeft className="size-3" aria-hidden="true" /></button>
-            <button type="button" onClick={() => scroll(1)} aria-label="Next preview"><IconChevronRight className="size-3" aria-hidden="true" /></button>
-          </div>
+        <div
+          ref={viewport}
+          className="project-carousel-viewport"
+          role="region"
+          aria-label={`${project.name} previews`}
+          tabIndex={-1}
+          onScroll={(event) => setCurrent(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}
+        >
+          {shots.map(({ src, alt }, index) => (
+            <Lightbox.Trigger
+              key={src}
+              itemId={src}
+              className="project-preview-shot"
+              tabIndex={index === current ? 0 : -1}
+              aria-label={`View ${alt} fullscreen`}
+            >
+              {({ imageRef }) => (
+                <img ref={imageRef} src={src} alt={alt} width={320} height={200} draggable={false} />
+              )}
+            </Lightbox.Trigger>
+          ))}
         </div>
-        <p id={`${id}-description`}>{project.description}</p>
+        <div className="project-hover-copy">
+          <div className="flex items-center justify-between gap-1">
+            <a
+              href={project.link}
+              className="project-hover-title"
+              onClick={onNavigate}
+              {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+            >
+              <h3 id={`${id}-name`}>{project.name}</h3>
+              <IconArrowUpRight className="size-3" aria-hidden="true" />
+              {project.linkDomain ? <span className="text-sm font-normal text-muted-foreground">{project.linkDomain}</span> : null}
+              {external ? <span className="sr-only">(opens in new tab)</span> : null}
+            </a>
+            <div className="project-carousel-controls">
+              <button type="button" onClick={() => scroll(-1)} aria-label="Previous preview"><IconChevronLeft className="size-3" aria-hidden="true" /></button>
+              <button type="button" onClick={() => scroll(1)} aria-label="Next preview"><IconChevronRight className="size-3" aria-hidden="true" /></button>
+            </div>
+          </div>
+          <p id={`${id}-description`}>{project.description}</p>
+        </div>
       </div>
-    </div>
+      <div ref={setHost} popover="manual" className="project-lightbox-host" />
+      {host ? (
+        <Lightbox.Portal ref={showHost} container={host}>
+          <Lightbox.Backdrop className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md opacity-0 transition-opacity duration-[var(--lightbox-pull-snap-duration,var(--lightbox-vt-duration,360ms))] ease-out data-[open]:opacity-[calc(1_-_var(--lightbox-pull-progress,0)_*_0.6)] starting:data-[open]:opacity-0 data-[pulling]:transition-none" />
+          <Lightbox.Content
+            aria-label={`${project.name} screenshots`}
+            className="group fixed inset-0 z-50 flex flex-col overscroll-contain opacity-0 outline-none transition-opacity duration-[var(--lightbox-vt-duration,360ms)] ease-out data-[open]:opacity-100 starting:data-[open]:opacity-0 [--viewer-bottom:calc(var(--viewer-thumb)_+_2.5rem_+_env(safe-area-inset-bottom,0px))] [--viewer-gap:0.75rem] [--viewer-inline:2rem] [--viewer-thumb:3.5rem] [--viewer-top:1.5rem] md:[--viewer-gap:1.25rem] md:[--viewer-thumb:4rem] md:[--viewer-top:3rem]"
+          >
+            <Lightbox.Close
+              aria-label="Close"
+              className="pointer-events-none absolute right-4 top-4 z-10 rounded-full bg-black/60 px-3 py-1.5 text-[13px] text-white opacity-0 outline-none backdrop-blur-sm focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-white"
+            >
+              Close
+            </Lightbox.Close>
+            <ViewerSlides shots={shots} name={project.name} />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-3 pb-[calc(1rem_+_env(safe-area-inset-bottom,0px))] transition-opacity duration-200 group-data-[zoomed]:opacity-0">
+              <Lightbox.ThumbnailStrip className="pointer-events-auto relative w-full max-w-[36rem] py-[0.3125rem] [mask-image:linear-gradient(to_right,transparent,#000_2rem,#000_calc(100%_-_2rem),transparent)] group-data-[zoomed]:pointer-events-none">
+                <Lightbox.ThumbnailStripTrack aria-label={`${project.name} screenshot thumbnails`} className="flex w-max items-center gap-2">
+                  {shots.map(({ src, alt }, index) => (
+                    <Lightbox.Thumbnail
+                      key={src}
+                      index={index}
+                      aria-label={`Show ${alt}`}
+                      className="relative block size-(--viewer-thumb) shrink-0 cursor-pointer overflow-hidden rounded-md bg-secondary outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    >
+                      <img src={src} alt="" className="pointer-events-none size-full object-cover" draggable={false} />
+                    </Lightbox.Thumbnail>
+                  ))}
+                </Lightbox.ThumbnailStripTrack>
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute left-1/2 top-1/2 size-[calc(var(--viewer-thumb)_+_10px)] -translate-x-1/2 -translate-y-1/2 rounded-[0.625rem] border-2 border-white"
+                />
+              </Lightbox.ThumbnailStrip>
+            </div>
+          </Lightbox.Content>
+        </Lightbox.Portal>
+      ) : null}
+    </Lightbox.Root>
+  );
+}
+
+function ViewerSlides({ shots, name }: { shots: { src: string; alt: string }[]; name: string }) {
+  const { activeIndex, setOpen, navigate } = useLightboxContext();
+
+  return (
+    <Lightbox.Slides
+      aria-label={`${name} screenshots`}
+      aria-roledescription="carousel"
+      className="min-h-0 flex-1 gap-(--viewer-gap) [scrollbar-width:none] before:flex-[0_0_var(--slide-spacer)] before:content-[''] after:flex-[0_0_var(--slide-spacer)] after:content-[''] [&::-webkit-scrollbar]:hidden"
+      style={VIEWER_GEOMETRY}
+      onClick={(event) => {
+        const target = event.target as Element;
+        const slide = target.closest("[data-ramka-slide]");
+        const index = slide ? Array.from(event.currentTarget.children).indexOf(slide) : -1;
+        if (slide && index >= 0 && index !== activeIndex) {
+          const box = slide.querySelector("[data-ramka-media]")?.getBoundingClientRect();
+          if (!box || (event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom)) {
+            navigate(index, "button");
+            return;
+          }
+        }
+        if (!target.closest("[data-ramka-media], button")) setOpen(false);
+      }}
+    >
+      {shots.map(({ src, alt }, index) => (
+        <Lightbox.Slide key={src} className="h-full min-w-0 flex-[0_0_var(--slide-size)] pt-(--viewer-top) pb-(--viewer-bottom)">
+          <Lightbox.Item
+            index={index}
+            itemId={src}
+            aria-roledescription="slide"
+            aria-label={`${index + 1} of ${shots.length}`}
+            className="h-full w-full cursor-pointer data-[active]:cursor-default"
+          >
+            <Lightbox.Zoom>
+              <Lightbox.Media className="m-auto">
+                <img src={src} alt={alt} className="object-contain" draggable={false} />
+              </Lightbox.Media>
+            </Lightbox.Zoom>
+          </Lightbox.Item>
+        </Lightbox.Slide>
+      ))}
+    </Lightbox.Slides>
   );
 }

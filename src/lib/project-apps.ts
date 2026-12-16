@@ -115,16 +115,17 @@ export const AGENCY_APPS: ProjectApp[] = [
     }),
   },
   {
-    slug: "aiassure",
-    name: "aiassure",
+    slug: "recastery",
+    name: "Recastery",
     description: "AI-assisted financial due diligence with source-linked analysis, quality of earnings, and CPA review",
-    image: "/projects/aiassure-mark.png",
-    link: "/site/aiassure",
-    previews: previews("aiassure", {
+    image: "/projects/recastery-mark.svg",
+    backgroundColor: "#36543b",
+    link: "/site/recastery",
+    previews: previews("recastery", {
       alt: [
-        "aiassure tracing a sample report figure to its source row",
+        "Recastery tracing a sample report figure to its source row",
         "A sample engagement with seller requests, findings and supporting evidence",
-        "Quality of earnings, working capital and net debt figures in aiassure",
+        "Quality of earnings, working capital and net debt figures in Recastery",
       ],
     }),
   },
@@ -136,7 +137,11 @@ export const AGENCY_APPS: ProjectApp[] = [
     backgroundColor: "#19293c",
     link: "/site/sfina",
     previews: previews("sfina", {
-      alt: ["Sfina’s product page with an inland vessel model", "Sample vessel operations dashboard", "Sfina’s container planning preview"],
+      alt: [
+        "Sfina’s homepage with a sample defect report over an inland vessel underway",
+        "A sample engine service record with the next oil change due",
+        "A sample voyage from Rotterdam to Dordrecht on Sfina’s route map",
+      ],
     }),
   },
   {
@@ -167,7 +172,7 @@ export const AGENCY_APPS: ProjectApp[] = [
     name: "Revyo Collect",
     description: "Connect QuickBooks, automate follow-ups, and manage customer email, payment promises, and disputes in one collections workspace",
     image: "/projects/revyocollect.svg",
-    backgroundColor: "#9b4432",
+    backgroundColor: "#b73c1a",
     link: "/site/revyocollect",
     previews: previews("revyocollect", {
       alt: [
