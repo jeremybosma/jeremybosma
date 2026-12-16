@@ -2,6 +2,9 @@
   "buildCommand": "bun run build",
   "outputDirectory": "dist",
   "framework": null,
+  "redirects": [
+    { "source": "/site/aiassure", "destination": "/site/recastery", "permanent": true }
+  ],
   "headers": [
     {
       "source": "/(.*)",

@@ -56,10 +56,10 @@ export const SITE_EMBEDS = {
     description: "A referral marketplace for trusted introductions.",
     url: "https://justviavia.com",
   },
-  aiassure: {
-    title: "aiassure",
+  recastery: {
+    title: "Recastery",
     description: "AI-assisted financial due diligence with source-linked analysis and CPA review.",
-    url: "https://aiassure.vercel.app",
+    url: "https://recastery.com",
   },
   sfina: {
     title: "Sfina",
